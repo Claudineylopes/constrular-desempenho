@@ -155,7 +155,7 @@ const convVis=()=>Object.values(S.conv).filter(c=>{const v=S.vend[c.vendedorId];
 const treinVis=()=>Object.values(S.trein).filter(c=>{const v=S.vend[c.vendedorId];return v&&lojasVis().includes(v.loja)});
 
 /* ---------- cabeçalho ---------- */
-const ROTAS=[['mes','Mês'],['metas','Importar metas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['atas','Atas'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários']];
+const ROTAS=[['mes','Mês'],['metas','Importar metas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['reunioes','Reuniões'],['atas','Pesquisar atas'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários']];
 function header(){
   $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[1]}</a>`).join('');
   const g=geral();
@@ -296,12 +296,14 @@ function telaTreinos(){const t=editTrein?S.trein[editTrein]||{}:{data:hoje(),tip
   ${editTrein?'<label class="wide">Vendedor'+selVend('tVend',t.vendedorId)+'</label>':'<div class="wide"><span class="note">Quem participou</span>'+selVend('tVends',[],1)+'</div>'}
   <label class="wide">Tema do treinamento<input id="tTema" value="${esc(t.tema||'')}" required></label>
   <label>Instrutor / responsável<input id="tInst" value="${esc(t.instrutor||'')}"></label><label>Carga horária (h)<input id="tHoras" inputmode="decimal" value="${esc(t.horas??'')}"></label>
-  <label class="wide">O que deve melhorar<textarea id="tMelh">${esc(t.melhorar||'')}</textarea></label><label class="wide">Observações<textarea id="tObs">${esc(t.obs||'')}</textarea></label></div>
+  <label class="wide">O que deve melhorar<textarea id="tMelh">${esc(t.melhorar||'')}</textarea></label><label class="wide">Observações<textarea id="tObs">${esc(t.obs||'')}</textarea></label>
+  <label class="wide">Ata / lista de presença (PDF ou fotos, opcional)<input type="file" id="tArq" multiple accept="${fileAcc}"></label>${editTrein&&ataDoTreino(t)?`<p class="note wide" style="margin:0">Este treinamento já tem ata. Arquivos novos entram como páginas adicionais.</p>`:''}</div><p class="note" id="tMsg"></p>
   <div class="acts"><button>${editTrein?'Salvar alterações':'Registrar'}</button>${editTrein?'<button type="button" class="ghost" data-act="cancTrein">Cancelar</button>':''}</div>
   <p class="note">O efeito compara os 3 meses antes com os 3 meses depois do mês do treinamento (o próprio mês fica de fora), em % da meta e em conversão. Mostra se os números mudaram, não prova que foi por causa do treinamento.</p></form>
   <div class="panel"><h2>Treinamentos e efeito</h2><div class="scroll"><table class="stack" id="lsTrein"></table></div></div></div>`}
+function ataDoTreino(t){const g=t.grupo||t.id;return Object.values(S.atas).find(a=>a.tipo==='treinamento'&&a.grupo===g)}
 function listaTreinos(){const el=$('#lsTrein');if(!el)return;const ts=treinVis().sort((a,b)=>(b.data||'').localeCompare(a.data||''));
-  el.innerHTML=`<thead><tr><th>Data</th><th>Vendedor</th><th>Tema</th><th class="n">% meta antes → depois</th><th class="n">Conversão antes → depois</th><th>Efeito</th><th></th></tr></thead><tbody>`+(ts.length?ts.map(t=>{const e=efeito(t);return`<tr><td>${dBR(t.data)}</td><td>${esc(S.vend[t.vendedorId].nome)}</td><td>${esc(t.tema)}<div class="note">${esc(t.tipo)}${t.horas?' · '+esc(t.horas)+'h':''}</div></td>
+  el.innerHTML=`<thead><tr><th>Data</th><th>Vendedor</th><th>Tema</th><th class="n">% meta antes → depois</th><th class="n">Conversão antes → depois</th><th>Efeito</th><th></th></tr></thead><tbody>`+(ts.length?ts.map(t=>{const e=efeito(t);return`<tr><td>${dBR(t.data)}</td><td>${esc(S.vend[t.vendedorId].nome)}</td><td>${esc(t.tema)}<div class="note">${esc(t.tipo)}${t.horas?' · '+esc(t.horas)+'h':''}</div>${(()=>{const a=ataDoTreino(t);return a?'<div class="acts" style="margin-top:4px">'+botoesArq(a)+'</div>':''})()}</td>
   <td class="n">${e.antes?P(e.antes.pct)+' → '+P(e.depois.pct)+'<div class="note">'+PP(e.dm)+'</div>':'—'}</td><td class="n">${e.antes?P(e.antes.conv)+' → '+P(e.depois.conv)+'<div class="note">'+PP(e.dc)+'</div>':'—'}</td><td>${tagEf(e.txt)}</td>
   <td><button class="ghost sm" data-act="editTrein" data-id="${esc(t.id)}">Editar</button> ${confirmDel===t.id?`<button class="red sm" data-act="delTrein" data-id="${esc(t.id)}">Confirmar</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(t.id)}">Excluir</button>`}</td></tr>`}).join(''):'<tr><td colspan="7" class="note">Nenhum treinamento registrado.</td></tr>')+'</tbody>'}
 
@@ -340,26 +342,38 @@ function telaMinhaSenha(){return`<div class="panel" style="max-width:480px"><h2>
 
 /* ---------- atas ---------- */
 const MB=n=>(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:1})+' MB';
-function telaAtas(){const lojas=geral().lojas.filter(l=>lojasVis().includes(l.id));
-  return`<div class="split"><form class="panel f" id="fAta"><h2>Enviar ata de reunião</h2><div class="grid">
+const fileAcc='application/pdf,image/*';
+function botoesArq(a){return(a.arquivos||[]).map((f,i)=>`<button type="button" class="ghost sm" data-act="abrirArq" data-id="${esc(a.id)}" data-i="${i}">${f.tipo==='application/pdf'?'Abrir PDF':'Página '+(i+1)} <span class="note">${MB(f.tamanho||0)}</span></button>`).join('')}
+function cardAta(a,lv,comExcluir){return`<article class="card"><div class="hd"><h3>${esc(a.titulo)}</h3><span class="note">${dBR(a.data)}${lv.length>1?' · '+esc(lojaNome(a.loja)):''}</span></div>
+  <div class="acts" style="margin-top:4px"><span class="tag ${a.tipo==='treinamento'?'t-warn':'t-mid'}">${a.tipo==='treinamento'?'Treinamento':'Reunião'}</span></div>
+  ${a.participantes?`<p class="note">Participantes: ${esc(a.participantes)}</p>`:''}${a.resumo?`<p>${esc(a.resumo)}</p>`:''}
+  <div class="acts">${botoesArq(a)||'<span class="note">Sem arquivo anexado.</span>'}
+  ${comExcluir?(confirmDel===a.id?`<button class="red sm" data-act="delAta" data-id="${esc(a.id)}">Confirmar exclusão</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(a.id)}">Excluir</button>`):''}</div>
+  <p class="note" style="margin-top:6px">Registrada por ${esc(a.enviadoPor||'—')}</p></article>`}
+function telaReunioes(){const lojas=geral().lojas.filter(l=>lojasVis().includes(l.id));
+  return`<div class="split"><form class="panel f" id="fReu"><h2>Registrar reunião</h2><div class="grid">
   <label>Data<input type="date" id="aData" value="${hoje()}" required></label>
   <label>Filial<select id="aLoja">${lojas.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select></label>
   <label class="wide">Assunto<input id="aTit" required placeholder="Ex.: Reunião de metas de dezembro"></label>
   <label class="wide">Participantes<input id="aPart" placeholder="Ex.: Aurélio, Layza, Gabriel"></label>
-  <label class="wide">Principais decisões (opcional)<textarea id="aRes"></textarea></label>
-  <label class="wide">Arquivos (PDF ou fotos)<input type="file" id="aArq" multiple accept="application/pdf,image/*"></label></div>
+  <label class="wide">Principais decisões<textarea id="aRes"></textarea></label>
+  <label class="wide">Ata (PDF ou fotos)<input type="file" id="aArq" multiple accept="${fileAcc}"></label></div>
   <p class="note">Fotos são reduzidas automaticamente antes do envio (ficam com poucas centenas de KB). PDF até 5 MB. Uma ata com várias páginas pode ir com várias fotos.</p>
-  <p class="note" id="aMsg"></p><div class="acts"><button id="aBtn">Enviar ata</button></div></form>
-  <div><div class="panel" id="atasUso"></div><div class="cards" id="lsAtas"></div></div></div>`}
-function listaAtas(){const el=$('#lsAtas');if(!el)return;const lv=lojasVis();
-  const as=Object.values(S.atas).filter(a=>lv.includes(a.loja)).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  <p class="note" id="aMsg"></p><div class="acts"><button id="aBtn">Registrar reunião</button></div></form>
+  <div><div class="panel"><h2 style="margin:0">Reuniões</h2><p class="note" style="margin:4px 0 0">Para procurar uma ata antiga, use a aba <a href="#atas">Pesquisar atas</a>.</p></div><div class="cards" id="lsReu"></div></div></div>`}
+function listaReunioes(){const el=$('#lsReu');if(!el)return;const lv=lojasVis();
+  const as=Object.values(S.atas).filter(a=>a.tipo!=='treinamento'&&lv.includes(a.loja)).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  el.innerHTML=as.length?as.map(a=>cardAta(a,lv,true)).join(''):'<p class="note panel">Nenhuma reunião registrada ainda.</p>'}
+function telaAtas(){return`<div class="panel f"><h2>Pesquisar atas</h2><div class="grid"><label class="wide">Procurar<input id="qAta" placeholder="Assunto, participante ou decisão"></label>
+  <label>Tipo<select id="qTipo"><option value="">Reuniões e treinamentos</option><option value="reuniao">Só reuniões</option><option value="treinamento">Só treinamentos</option></select></label>
+  <label>De<input type="date" id="qDe"></label><label>Até<input type="date" id="qAte"></label></div>
+  <p class="note">As atas são enviadas nas abas <a href="#reunioes">Reuniões</a> e <a href="#treinamentos">Treinamentos</a>.</p></div>
+  <div class="panel" id="atasUso"></div><div class="cards" id="lsAtas"></div>`}
+function listaAtas(){const el=$('#lsAtas');if(!el)return;const lv=lojasVis();const q=norm($('#qAta').value),tp=$('#qTipo').value,de=$('#qDe').value,ate=$('#qAte').value;
+  const as=Object.values(S.atas).filter(a=>lv.includes(a.loja)&&(!tp||(tp==='treinamento')===(a.tipo==='treinamento'))&&(!de||a.data>=de)&&(!ate||a.data<=ate)&&(!q||norm([a.titulo,a.participantes,a.resumo].join(' ')).includes(q))).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
   const tot=Object.values(S.atas).reduce((s,a)=>s+(a.arquivos||[]).reduce((t,f)=>t+(f.tamanho||0),0),0);
-  $('#atasUso').innerHTML=`<h2 style="margin:0 0 6px">Atas (${as.length})</h2><p class="note" style="margin:0">Espaço usado ${ehNey()?'no total':'pelas atas que você vê'}: ${MB(tot)} de 1.024 MB do plano grátis.</p><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,tot/1073741824*100)}%"></i></div>`;
-  el.innerHTML=as.length?as.map(a=>`<article class="card"><div class="hd"><h3>${esc(a.titulo)}</h3><span class="note">${dBR(a.data)}${lv.length>1?' · '+esc(lojaNome(a.loja)):''}</span></div>
-  ${a.participantes?`<p class="note">Participantes: ${esc(a.participantes)}</p>`:''}${a.resumo?`<p>${esc(a.resumo)}</p>`:''}
-  <div class="acts">${(a.arquivos||[]).map((f,i)=>`<button class="ghost sm" data-act="abrirArq" data-id="${esc(a.id)}" data-i="${i}">${f.tipo==='application/pdf'?'Abrir PDF':'Ver foto '+(i+1)} <span class="note">${MB(f.tamanho||0)}</span></button>`).join('')}
-  ${confirmDel===a.id?`<button class="red sm" data-act="delAta" data-id="${esc(a.id)}">Confirmar exclusão</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(a.id)}">Excluir</button>`}</div>
-  <p class="note" style="margin-top:6px">Enviada por ${esc(a.enviadoPor||'—')}</p></article>`).join(''):'<p class="note panel">Nenhuma ata enviada ainda.</p>'}
+  $('#atasUso').innerHTML=`<p style="margin:0"><b>${as.length}</b> ata${as.length===1?'':'s'} encontrada${as.length===1?'':'s'}</p><p class="note" style="margin:4px 0 0">Espaço usado ${ehNey()?'no total':'pelas atas que você vê'}: ${MB(tot)} de 1.024 MB do plano grátis.</p><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,tot/1073741824*100)}%"></i></div>`;
+  el.innerHTML=as.length?as.map(a=>cardAta(a,lv,false)).join(''):'<p class="note panel">Nenhuma ata encontrada.</p>'}
 async function reduzir(file){
   if(file.type==='application/pdf'){if(file.size>5242880)throw new Error(file.name+' tem '+MB(file.size)+'. O limite para PDF é 5 MB.');return{blob:file,tipo:'application/pdf',ext:'pdf'}}
   if(!file.type.startsWith('image/'))throw new Error(file.name+' não é PDF nem foto.');
@@ -367,14 +381,16 @@ async function reduzir(file){
   for(const[lado,q]of[[1600,.7],[1280,.6],[1024,.5]]){const k=Math.min(1,lado/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
     c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(blob&&(blob.size<=800000||lado===1024))return{blob,tipo:'image/jpeg',ext:'jpg'}}
 }
-async function enviarAta(){const msg=$('#aMsg'),bt=$('#aBtn'),files=[...$('#aArq').files];if(!files.length){msg.textContent='Escolha pelo menos um arquivo.';return}
-  bt.disabled=true;const id=rid(),loja=$('#aLoja').value,arqs=[];
-  try{for(let i=0;i<files.length;i++){msg.textContent=`Preparando ${i+1} de ${files.length}…`;const r=await reduzir(files[i]);const path=`${loja}/${id}/${i+1}.${r.ext}`;
-      msg.textContent=`Enviando ${i+1} de ${files.length} (${MB(r.blob.size)})…`;const{error}=await sb.storage.from('atas').upload(path,r.blob,{contentType:r.tipo});if(error)throw new Error(error.message);
+async function subirArquivos(files,loja,id,msg,ini){const arqs=[];ini=ini||0;
+  try{for(let i=0;i<files.length;i++){msg(`Preparando arquivo ${i+1} de ${files.length}…`);const r=await reduzir(files[i]);const path=`${loja}/${id}/${ini+i+1}-${Date.now().toString(36)}.${r.ext}`;
+      msg(`Enviando arquivo ${i+1} de ${files.length} (${MB(r.blob.size)})…`);const{error}=await sb.storage.from('atas').upload(path,r.blob,{contentType:r.tipo});if(error)throw new Error(error.message);
       arqs.push({path,nome:files[i].name,tipo:r.tipo,tamanho:r.blob.size})}
-    await save('atas',id,{loja,data:$('#aData').value,titulo:$('#aTit').value.trim(),participantes:$('#aPart').value.trim(),resumo:$('#aRes').value.trim(),arquivos:arqs,enviadoPor:perfil?perfil.nome:''});
-    sujos.clear();render();aviso('Ata enviada.')}
-  catch(e){if(arqs.length)await sb.storage.from('atas').remove(arqs.map(a=>a.path));msg.textContent='Não foi possível enviar: '+(e.message||e);bt.disabled=false}}
+    return arqs}catch(e){if(arqs.length)await sb.storage.from('atas').remove(arqs.map(a=>a.path));throw e}}
+async function enviarReuniao(){const m=$('#aMsg'),bt=$('#aBtn'),files=[...$('#aArq').files];bt.disabled=true;const id=rid(),loja=$('#aLoja').value;
+  try{const arqs=await subirArquivos(files,loja,id,t=>m.textContent=t);
+    await save('atas',id,{tipo:'reuniao',loja,data:$('#aData').value,titulo:$('#aTit').value.trim(),participantes:$('#aPart').value.trim(),resumo:$('#aRes').value.trim(),arquivos:arqs,enviadoPor:perfil?perfil.nome:''});
+    sujos.clear();render();aviso('Reunião registrada.')}
+  catch(e){m.textContent='Não foi possível enviar: '+(e.message||e);bt.disabled=false}}
 
 /* ---------- render ---------- */
 function render(){header();const m=$('#main');
@@ -382,12 +398,12 @@ function render(){header();const m=$('#main');
   let banner='';
   if(route==='senha'){m.innerHTML=telaMinhaSenha();return}
   if(route==='acessos'&&!ehNey())route='mes';
-  const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos,atas:telaAtas}[route]||telaMes;
+  const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos,atas:telaAtas,reunioes:telaReunioes}[route]||telaMes;
   m.innerHTML=banner+t();dados()}
 let loginMsg='';
-function dados(){if(route==='atas')listaAtas();if(route==='mes')pintaMes();if(route==='metas')telaImport();if(route==='conversas')listaConversas();if(route==='treinamentos')listaTreinos()}
+function dados(){if(route==='atas')listaAtas();if(route==='reunioes')listaReunioes();if(route==='mes')pintaMes();if(route==='metas')telaImport();if(route==='conversas')listaConversas();if(route==='treinamentos')listaTreinos()}
 function editando(){const a=document.activeElement;return a&&$('#main').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
-function mudou(){ if(!papel)return; if(editando()||route==='conversas'&&$('#fConv')&&formSujo('#fConv')||route==='treinamentos'&&formSujo('#fTrein')||route==='atas'&&formSujo('#fAta')||imp&&route==='metas'){pend=true;dados();return}render()}
+function mudou(){ if(!papel)return; if(editando()||route==='conversas'&&$('#fConv')&&formSujo('#fConv')||route==='treinamentos'&&formSujo('#fTrein')||route==='reunioes'&&formSujo('#fReu')||imp&&route==='metas'){pend=true;dados();return}render()}
 const sujos=new Set();function formSujo(s){return sujos.has(s)}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!editando()&&!sujos.size&&!imp){pend=false;render()}},50));
 
@@ -396,9 +412,10 @@ $('#fMes').onchange=e=>{mes=+e.target.value;render()};$('#fAno').onchange=e=>{an
 $('#fLoja').onchange=e=>{fLoja=e.target.value;render()};$('#verComo').onchange=e=>{verComo=e.target.value;fLoja='';render()};
 window.addEventListener('hashchange',()=>{route=location.hash.slice(1)||'mes';sujos.clear();editConv=editTrein=null;confirmDel=null;render();scrollTo(0,0)});
 const M=$('#main');
-M.addEventListener('input',e=>{const f=e.target.closest('form');if(f&&(f.id==='fConv'||f.id==='fTrein'||f.id==='fAta'))sujos.add('#'+f.id)});
+M.addEventListener('input',e=>{if(['qAta','qTipo','qDe','qAte'].includes(e.target.id))return listaAtas();const f=e.target.closest('form');if(f&&(f.id==='fConv'||f.id==='fTrein'||f.id==='fReu'))sujos.add('#'+f.id)});
 M.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='flV'||t.id==='flS')return listaConversas();
+  if(['qTipo','qDe','qAte'].includes(t.id))return listaAtas();
   if(t.dataset.imp!=null){imp.linhas[+t.dataset.imp].liga=t.value;return}
   if(t.id==='impLoja'){imp.loja=t.value;imp.linhas.forEach(l=>delete l.liga);return telaImport()}
   if(t.id==='impTotal'){imp.total=num(t.value);return}if(t.id==='impMes'){imp.mes=+t.value;return telaImport()}if(t.id==='impAno'){imp.ano=+t.value||ano;return telaImport()}
@@ -421,7 +438,7 @@ M.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!
   if(a==='abrirArq'){const f=(S.atas[id].arquivos||[])[+b.dataset.i];const w=window.open('','_blank');const{data,error}=await sb.storage.from('atas').createSignedUrl(f.path,600);if(error||!data){w&&w.close();aviso('Não foi possível abrir o arquivo.');return}if(w)w.location=data.signedUrl;else location.href=data.signedUrl;return}
   if(a==='delAta'){confirmDel=null;const at=S.atas[id];if(at&&at.arquivos&&at.arquivos.length)await sb.storage.from('atas').remove(at.arquivos.map(f=>f.path));await del('atas',id);return render()}
   if(a==='askDel'){confirmDel=id;return route==='acessos'?render():dados()}
-  if(a==='delConv'){confirmDel=null;await del('conv',id);return render()}if(a==='delTrein'){confirmDel=null;await del('trein',id);return render()}
+  if(a==='delConv'){confirmDel=null;await del('conv',id);return render()}if(a==='delTrein'){confirmDel=null;const t0=S.trein[id],g=t0&&(t0.grupo||t0.id);await del('trein',id);if(g&&!Object.values(S.trein).some(x=>(x.grupo||x.id)===g)){const at=Object.values(S.atas).find(x=>x.tipo==='treinamento'&&x.grupo===g);if(at){if(at.arquivos&&at.arquivos.length)await sb.storage.from('atas').remove(at.arquivos.map(f=>f.path));await del('atas',at.id)}}return render()}
   if(a==='copiar'){try{await navigator.clipboard.writeText(textoRel());b.textContent='Copiado'}catch(_){b.textContent='Não foi possível copiar'}return}
   if(a==='trocaSenha'){const inp=b.closest('tr').querySelector('[data-u=senha]');const r=await fn({acao:'senha',user_id:id,senha:inp.value});if(r){inp.value='';aviso('Senha trocada.')}return}
   if(a==='remUser'){confirmDel=null;const r=await fn({acao:'remover',user_id:id});if(r){await carregaUsuarios();render()}return}
@@ -430,11 +447,19 @@ M.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,v=s=>$
   if(f.id==='fConv'){const id=editConv||rid();const vend=S.vend[v('#cVend')];if(!vend)return;
     await save('conv',id,{data:v('#cData'),vendedorId:vend.id,loja:vend.loja,tipo:v('#cTipo'),assunto:v('#cAssunto'),conversado:v('#cConv'),combinado:v('#cComb'),responsavel:v('#cResp'),prazo:v('#cPrazo'),status:v('#cStatus'),dataRetorno:v('#cRet'),resultado:v('#cRes')});editConv=null;sujos.clear();return render()}
   if(f.id==='fTrein'){const base={data:v('#tData'),tipo:v('#tTipo'),tema:v('#tTema'),instrutor:v('#tInst'),horas:num(v('#tHoras')),melhorar:v('#tMelh'),obs:v('#tObs')};
-    if(editTrein){const vend=S.vend[v('#tVend')];if(!vend)return;await save('trein',editTrein,{...base,vendedorId:vend.id,loja:vend.loja})}
-    else{const ids=[...document.querySelectorAll('#tVends input:checked')].map(i=>i.value);if(!ids.length){aviso('Marque quem participou.');return}for(const vid of ids)await save('trein',rid(),{...base,vendedorId:vid,loja:S.vend[vid].loja})}
+    const files=[...$('#tArq').files],btn=f.querySelector('button');let grupo,vids;
+    if(editTrein){const vend=S.vend[v('#tVend')];if(!vend)return;const t0=S.trein[editTrein];grupo=t0.grupo||t0.id;vids=[vend.id]}
+    else{vids=[...document.querySelectorAll('#tVends input:checked')].map(i=>i.value);if(!vids.length){aviso('Marque quem participou.');return}grupo=rid()}
+    let arqs=[];const loja=S.vend[vids[0]].loja,ataExist=Object.values(S.atas).find(a=>a.tipo==='treinamento'&&a.grupo===grupo);
+    if(files.length){btn.disabled=true;try{arqs=await subirArquivos(files,ataExist?ataExist.loja:loja,ataExist?ataExist.id:'t_'+grupo,t=>$('#tMsg').textContent=t,ataExist?(ataExist.arquivos||[]).length:0)}catch(e){$('#tMsg').textContent='Não foi possível enviar a ata: '+(e.message||e);btn.disabled=false;return}}
+    if(editTrein){const vend=S.vend[vids[0]];await save('trein',editTrein,{...base,grupo,vendedorId:vend.id,loja:vend.loja})}
+    else for(const vid of vids)await save('trein',rid(),{...base,grupo,vendedorId:vid,loja:S.vend[vid].loja});
+    if(arqs.length||ataExist){const nomesV=Object.values(S.trein).filter(x=>(x.grupo||x.id)===grupo).map(x=>S.vend[x.vendedorId]?.nome).filter(Boolean).join(', ');
+      const a0=ataExist||{id:'t_'+grupo,tipo:'treinamento',grupo,loja,arquivos:[],enviadoPor:perfil?perfil.nome:''};
+      await save('atas',a0.id,{...a0,data:base.data,titulo:base.tema,participantes:nomesV,resumo:[base.instrutor?'Instrutor: '+base.instrutor:'',base.melhorar].filter(Boolean).join(' · '),arquivos:[...(a0.arquivos||[]),...arqs]})}
     editTrein=null;sujos.clear();return render()}
   if(f.id==='fNovo'){const n=v('#nNome');if(!n)return;await save('vend',rid(),{nome:n,loja:$('#nLoja').value,situacao:'Ativo',nomeRelatorio:v('#nRel'),admissao:'',obs:''});return render()}
-  if(f.id==='fAta'){return enviarAta()}
+  if(f.id==='fReu'){return enviarReuniao()}
   if(f.id==='fUser'){const p=v('#uPapel');const r=await fn({acao:'criar',nome:v('#uNome'),usuario:v('#uUser'),senha:v('#uSenha'),papel:p,loja:p==='admin'?null:$('#uLoja').value});if(r){await carregaUsuarios();render();aviso('Usuário '+r.usuario+' criado.')}return}
   if(f.id==='fMinha'){if(v('#mS1')!==v('#mS2')){aviso('As senhas não são iguais.');return}const{error}=await sb.auth.updateUser({password:v('#mS1')});if(error){aviso('Não foi possível trocar: '+error.message);return}location.hash='#mes';aviso('Senha trocada.');return}
   if(f.id==='fLogin'){const u=v('#lUser').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s/g,'');$('#lMsg').textContent='Entrando…';const{error}=await sb.auth.signInWithPassword({email:u+DOM,password:$('#lSenha').value});if(error){loginMsg=/invalid/i.test(error.message)?'Usuário ou senha incorretos.':error.message;$('#lMsg').textContent=loginMsg;return}loginMsg='';return entrar()}

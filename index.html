@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constrular · Desempenho dos vendedores</title>
+<meta name="claude:search" content="Sistema de acompanhamento de desempenho de vendedores de uma rede de lojas de materiais de construção. Registra metas mensais (importadas de PDF), vendas, atendimentos, conversas com combinados e prazos, treinamentos com medição de efeito, e gera relatórios anuais e comparativos entre lojas. Visual de escritório de planejamento, tabelas bem riscadas em fundo pedra com vermelho tijolo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sóbrio, de trabalho, como o quadro do gerente na parede da loja.
+   IDEA: a ficha de acompanhamento do balcão — tabela riscada, carimbo BATEU / NÃO BATEU.
+   PICTURE: a própria tabela do mês com as barras de % da meta.
+   COLOUR and TYPE: pedra, preto, tijolo, painéis brancos; Schibsted Grotesk.
+   LAYOUT: faixa preta com abas, faixa de números do mês, tabela grande. */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#161412,#ece8e2);--panel:light-dark(#fff,#211e1b);--line:light-dark(#d4cfc7,#3a3531);--mute:light-dark(#6b645c,#a39b91);--brick:light-dark(#c8371e,#e8603f);--ok:light-dark(#1f6f43,#5cc08a);--soft:light-dark(#f4f2ee,#1c1917);--warn:light-dark(#9a6a00,#e0b24a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,3.4vw,38px)}h2{font-size:22px;margin-bottom:12px}h3{font-size:17px}
+.top{background:#161412;color:#f3efe9;padding:18px max(4vw,16px) 0}
+.top .row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
+.brand small{display:block;color:#b9b1a7;font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl label{font-size:13px;color:#b9b1a7;display:flex;flex-direction:column;gap:2px}
+.top select{background:#2a2622;color:#f3efe9;border:1px solid #4a443e}
+nav{display:flex;gap:2px;overflow-x:auto;margin-top:16px}
+nav a{flex:none;color:#d8d1c8;text-decoration:none;padding:12px 16px;border-radius:6px 6px 0 0;font-weight:500;min-height:44px}
+nav a.on{background:var(--bg);color:var(--ink)}
+nav a:focus-visible{outline:2px solid var(--brick)}
+main{padding:22px max(4vw,16px) 60px;max-width:1400px;margin:0 auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:18px}
+input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px;width:100%}
+textarea{min-height:70px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--brick);outline-offset:1px}
+button{min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.red{background:var(--brick);border-color:var(--brick);color:#fff}
+button.sm{min-height:34px;padding:4px 10px;font-size:14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+.f label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.f .wide{grid-column:1/-1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));border:1px solid var(--line);border-radius:8px;background:var(--panel);margin-bottom:18px;overflow:hidden}
+.kpi{padding:14px 18px;border-right:1px solid var(--line)}
+.kpi b{display:block;font-size:clamp(20px,2.1vw,26px);white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--mute);border-bottom:2px solid var(--ink);padding:8px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:middle}td.nw{white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td input,td select{min-height:36px;padding:5px 8px;font-size:15px}
+td input.num{width:120px;text-align:right}td input.qt{width:84px;text-align:right}
+tr.loja td{background:var(--soft);font-weight:700;border-bottom:2px solid var(--ink)}
+.bar{position:relative;height:8px;background:var(--soft);border-radius:4px;min-width:70px;margin-top:3px}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:4px}
+.bar i.ok{background:var(--ok)}.bar i.no{background:var(--brick)}
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:13px;font-weight:700;white-space:nowrap;border:1.5px solid currentColor}
+.t-ok{color:var(--ok)}.t-no{color:var(--brick)}.t-mid{color:var(--mute)}.t-warn{color:var(--warn)}
+.note{font-size:14px;color:var(--mute)}
+.banner{background:var(--panel);border-left:4px solid var(--brick);padding:12px 16px;margin-bottom:16px;border-radius:4px}
+.cards{display:grid;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.card .hd{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between}
+.card p{margin:6px 0 0}.card dt{font-size:13px;color:var(--mute);margin-top:8px}.card dd{margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:22px;text-align:center;background:var(--soft)}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px}.chk label{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:15px}
+.chk input{width:20px;min-height:20px}
+.split{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.split{grid-template-columns:minmax(0,380px) minmax(0,1fr)}}
+.hidden{display:none!important}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.kpi{border-bottom:1px solid var(--line)}}
+@media print{.top,.noprint{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <div class="brand"><h1>Desempenho dos vendedores</h1><small id="quem">Carregando…</small></div>
+    <div class="ctl">
+      <label id="lbVer" class="hidden">Ver como<select id="verComo"></select></label>
+      <label id="lbLoja">Loja<select id="fLoja"></select></label>
+      <label>Mês<select id="fMes"></select></label>
+      <label>Ano<select id="fAno"></select></label>
+      <div id="contaBox" class="hidden" style="display:flex;gap:6px;align-items:end"><button type="button" class="ghost sm" id="btSenha" style="color:#f3efe9;border-color:#4a443e">Minha senha</button><button type="button" class="ghost sm" id="btSair" style="color:#f3efe9;border-color:#4a443e">Sair</button></div>
+    </div>
+  </div>
+  <nav id="nav"></nav>
+</header>
+<main id="main"><p class="note">Carregando…</p></main>
+<script src="supabase.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const TIPOS_CONV=['Alinhamento de meta','Feedback de desempenho','Elogio / reconhecimento','Orientação','Advertência','Conversa pessoal','Outro'];
+const STATUS=['Pendente','Em andamento','Concluído','Não cumprido','Cancelado'];
+const TIPOS_TREIN=['Interno','Externo','Online','Acompanhamento em loja','Fornecedor'];
+const AVAL=['','Excelente','Bom','Regular','Precisa melhorar','Não avaliado'];
+const R=n=>n==null||n===''||isNaN(n)?'—':Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const P=n=>n==null||!isFinite(n)?'—':(n*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+const PP=n=>n==null||!isFinite(n)?'—':(n>0?'+':'')+(n*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+' p.p.';
+const num=s=>{if(s==null)return null;s=String(s).replace(/R\$|\s/g,'');if(s===''||s==='-')return s==='-'?0:null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=Number(s);return isFinite(n)?n:null};
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+const ym=(a,m)=>a+'-'+String(m).padStart(2,'0');
+const addM=(k,d)=>{let[a,m]=k.split('-').map(Number);m+=d;while(m<1){m+=12;a--}while(m>12){m-=12;a++}return ym(a,m)};
+const ymNome=k=>{const[a,m]=k.split('-');return MES[+m-1]+'/'+a};
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dBR=s=>s?s.split('-').reverse().join('/'):'—';
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const titulo=s=>String(s||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
+
+const S={geral:null,vend:{},metas:{},mloja:{},acomp:{},conv:{},trein:{},usuarios:[]};
+const COLS={vend:'vendedores',metas:'metas',mloja:'metas_loja',acomp:'acompanhamento',conv:'conversas',trein:'treinamentos'};
+const SB_URL='https://vgeoacnvjlvxpuqffjnf.supabase.co',SB_KEY='sb_publishable_DAIrXkRE_WuQT7LMhYHiow__wJxv28f',DOM='@constrular.local';
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+let perfil=null,meuId=null,papel=null,verComo='ney',route='mes',pend=false,editConv=null,editTrein=null,imp=null,confirmDel=null,nomes={};
+const now=new Date();let ano=now.getFullYear(),mes=now.getMonth()+1,fLoja='';
+
+const geral=()=>S.geral||{lojas:[],limMeta:5,limConv:3};
+const lojaNome=id=>(geral().lojas.find(l=>l.id===id)||{nome:'Loja '+id}).nome;
+const ehNey=()=>papel&&papel.tipo==='ney'&&verComo==='ney';
+const lojasVis=()=>{const ls=geral().lojas.map(l=>l.id);if(!papel)return[];if(papel.tipo==='gerente')return[papel.loja];if(verComo!=='ney')return[verComo];return fLoja?[fLoja]:ls};
+const vendVis=(todos)=>Object.values(S.vend).filter(v=>lojasVis().includes(v.loja)&&(todos||v.situacao!=='Inativo')).sort((a,b)=>a.loja.localeCompare(b.loja)||a.nome.localeCompare(b.nome));
+
+async function save(col,id,data){data={...data,id};S[col][id]=data;const{error}=await sb.from(COLS[col]).upsert({id,loja:data.loja,data,atualizado_em:new Date().toISOString()});if(error)aviso('Não foi possível salvar: '+error.message)}
+async function saveGeral(g){const old=geral();S.geral=g;for(const l of g.lojas){const o=old.lojas.find(x=>x.id===l.id);if(!o||o.nome!==l.nome){const{error}=await sb.from('lojas').update({nome:l.nome}).eq('id',l.id);if(error)aviso('Não foi possível salvar: '+error.message)}}
+  const{error}=await sb.from('config').upsert({id:'geral',data:{limMeta:g.limMeta,limConv:g.limConv}});if(error)aviso('Não foi possível salvar: '+error.message)}
+async function del(col,id){delete S[col][id];const{error}=await sb.from(COLS[col]).delete().eq('id',id);if(error)aviso('Não foi possível excluir: '+error.message)}
+function aviso(t){const b=document.createElement('div');b.className='banner';b.textContent=t;$('#main').prepend(b);setTimeout(()=>b.remove(),8000)}
+
+/* ---------- cálculos ---------- */
+function metaDe(v,k){for(const m of Object.values(S.metas)){if(m.ym!==k||m.loja!==v.loja)continue;if(m.vendedorId===v.id||(!m.vendedorId&&v.nomeRelatorio&&norm(m.nomeRel)===norm(v.nomeRelatorio)))return m}return null}
+function somaInd(lj,k){return Object.values(S.metas).filter(m=>m.loja===lj&&m.ym===k).reduce((s,m)=>s+(m.meta||0),0)}
+function metaLoja(lj,k){const x=S.mloja[lj+'_'+k];return x&&x.meta>0?x.meta:somaInd(lj,k)}
+function linha(v,k){const a=S.acomp[v.id+'_'+k]||{};const m=metaDe(v,k);const meta=m?m.meta:null;const vendas=a.vendas??null,at=a.atend??null,fe=a.fech??null;
+  const pct=meta>0&&vendas!=null?vendas/meta:null;const res=!(meta>0)?'Sem meta':vendas==null?'Aguardando':vendas>=meta?'BATEU':'NÃO BATEU';
+  return{a,meta,vendas,at,fe,pct,res,conv:at>0&&fe!=null?fe/at:null,ticket:fe>0&&vendas!=null?vendas/fe:null}}
+function periodo(v,ks){let vs=0,ms=0,at=0,fe=0,n=0;for(const k of ks){const l=linha(v,k);if(l.vendas!=null&&l.meta>0){vs+=l.vendas;ms+=l.meta;n++}if(l.at>0&&l.fe!=null){at+=l.at;fe+=l.fe}}return{pct:ms>0?vs/ms:null,conv:at>0?fe/at:null,n}}
+function efeito(t){const v=S.vend[t.vendedorId];if(!v||!t.data)return{txt:'—'};const k=t.data.slice(0,7);
+  const antes=periodo(v,[addM(k,-3),addM(k,-2),addM(k,-1)]),depois=periodo(v,[addM(k,1),addM(k,2),addM(k,3)]);
+  const dm=antes.pct!=null&&depois.pct!=null?depois.pct-antes.pct:null,dc=antes.conv!=null&&depois.conv!=null?depois.conv-antes.conv:null;
+  const g=geral(),lm=(g.limMeta??5)/100,lc=(g.limConv??3)/100;let txt;
+  if(dm!=null&&Math.abs(dm)>=lm)txt=dm>0?'Melhorou':'Piorou';else if(dc!=null&&Math.abs(dc)>=lc)txt=dc>0?'Melhorou':'Piorou';else txt=dm==null&&dc==null?'Aguardando dados':'Sem mudança clara';
+  return{antes,depois,dm,dc,txt}}
+const tagEf=t=>`<span class="tag ${t==='Melhorou'?'t-ok':t==='Piorou'?'t-no':'t-mid'}">${esc(t)}</span>`;
+const tagRes=r=>`<span class="tag ${r==='BATEU'?'t-ok':r==='NÃO BATEU'?'t-no':'t-mid'}">${esc(r)}</span>`;
+const situacao=c=>!c.prazo||c.status==='Concluído'||c.status==='Cancelado'?'':c.prazo<hoje()?'ATRASADO':'No prazo';
+const convVis=()=>Object.values(S.conv).filter(c=>{const v=S.vend[c.vendedorId];return v&&lojasVis().includes(v.loja)});
+const treinVis=()=>Object.values(S.trein).filter(c=>{const v=S.vend[c.vendedorId];return v&&lojasVis().includes(v.loja)});
+
+/* ---------- cabeçalho ---------- */
+const ROTAS=[['mes','Mês'],['metas','Importar metas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários']];
+function header(){
+  $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[1]}</a>`).join('');
+  const g=geral();
+  $('#fMes').innerHTML=MES.map((m,i)=>`<option value="${i+1}" ${i+1===mes?'selected':''}>${m}</option>`).join('');
+  const anos=[];for(let a=2025;a<=Math.max(2028,now.getFullYear()+1);a++)anos.push(a);
+  $('#fAno').innerHTML=anos.map(a=>`<option ${a===ano?'selected':''}>${a}</option>`).join('');
+  $('#lbLoja').classList.toggle('hidden',!ehNey());
+  $('#fLoja').innerHTML=`<option value="">Todas as lojas</option>`+g.lojas.map(l=>`<option value="${esc(l.id)}" ${fLoja===l.id?'selected':''}>${esc(l.nome)}</option>`).join('');
+  if(papel&&papel.tipo==='ney'){$('#lbVer').classList.remove('hidden');$('#verComo').innerHTML=`<option value="ney">${esc(perfil?perfil.nome:'Administrador')} (todas as lojas)</option>`+g.lojas.map(l=>`<option value="${esc(l.id)}" ${verComo===l.id?'selected':''}>Gerente da ${esc(l.nome)}</option>`).join('')}
+  $('#quem').textContent=!papel?'Constrular':(perfil?perfil.nome+' · ':'')+(ehNey()?'visão geral das lojas':lojaNome(lojasVis()[0])+(verComo!=='ney'?' (simulação de gerente)':''));
+  $('#contaBox').classList.toggle('hidden',!papel);document.querySelector('.ctl').style.display=papel?'':'none';$('#nav').style.display=papel?'':'none';
+}
+
+/* ---------- telas ---------- */
+function telaMes(){
+  const k=ym(ano,mes),vs=vendVis();let html='';
+  if(!vs.length)return `<div class="panel"><h2>${ymNome(k)}</h2><p>Nenhum vendedor cadastrado nesta loja. Cadastre na aba <a href="#equipe">Equipe</a>.</p></div>`;
+  html+=`<div class="kpis" id="kpis"></div><div class="panel"><h2>Acompanhamento de ${ymNome(k)}</h2><p class="note">Digite as vendas, atendimentos e vendas fechadas. A meta vem da importação do PDF. Salva sozinho.</p><div class="scroll"><table class="stack"><thead><tr><th>Vendedor</th><th class="n">Meta</th><th class="n">Vendas (R$)</th><th>% da meta</th><th>Resultado</th><th class="n">Atendimentos</th><th class="n">Vendas fechadas</th><th class="n">Conversão</th><th class="n">Ticket médio</th><th>Avaliação</th><th></th></tr></thead><tbody>`;
+  let lj=null;const varias=lojasVis().length>1;
+  for(const v of vs){if(varias&&v.loja!==lj){lj=v.loja;html+=`<tr class="loja"><td colspan="11">${esc(lojaNome(lj))}</td></tr>`}
+    const l=linha(v,k),id=v.id;
+    html+=`<tr data-vid="${esc(id)}"><td><b>${esc(v.nome)}</b></td><td class="n" data-c="meta"></td>
+    <td class="n"><input class="num" inputmode="decimal" id="in-${esc(id)}-vendas" data-f="vendas" value="${l.vendas??''}" aria-label="Vendas de ${esc(v.nome)}"></td>
+    <td data-c="pct"></td><td data-c="res"></td>
+    <td class="n"><input class="qt" inputmode="numeric" id="in-${esc(id)}-atend" data-f="atend" value="${l.at??''}" aria-label="Atendimentos"></td>
+    <td class="n"><input class="qt" inputmode="numeric" id="in-${esc(id)}-fech" data-f="fech" value="${l.fe??''}" aria-label="Vendas fechadas"></td>
+    <td class="n" data-c="conv"></td><td class="n" data-c="ticket"></td>
+    <td><select data-f="aval" id="in-${esc(id)}-aval" aria-label="Avaliação">${AVAL.map(a=>`<option ${a===(l.a.aval||'')?'selected':''}>${a}</option>`).join('')}</select></td>
+    <td><button class="ghost sm" data-act="obs" data-id="${esc(id)}">Anotações${l.a.pontos||l.a.acoes?' •':''}</button></td></tr>
+    <tr class="obs hidden" id="obs-${esc(id)}"><td colspan="11"><div class="grid f"><label>Pontos de atenção / ocorrência<textarea data-f="pontos" data-vid="${esc(id)}">${esc(l.a.pontos||'')}</textarea></label><label>Ações combinadas / acompanhamento<textarea data-f="acoes" data-vid="${esc(id)}">${esc(l.a.acoes||'')}</textarea></label></div></td></tr>`}
+  return html+`</tbody></table></div></div>`;
+}
+function pintaMes(){
+  const k=ym(ano,mes);let tm=0,tv=0,bat=0,cm=0,at=0,fe=0;
+  for(const tr of document.querySelectorAll('tr[data-vid]')){const v=S.vend[tr.dataset.vid];if(!v)continue;const l=linha(v,k);
+    const c=n=>tr.querySelector(`[data-c="${n}"]`);
+    c('meta').textContent=l.meta>0?R(l.meta):'Sem meta';
+    c('pct').innerHTML=l.pct==null?'—':`${P(l.pct)}<div class="bar"><i class="${l.pct>=1?'ok':'no'}" style="width:${Math.min(100,l.pct*100)}%"></i></div>`;
+    c('res').innerHTML=tagRes(l.res);c('conv').textContent=P(l.conv);c('ticket').textContent=R(l.ticket);
+    if(l.meta>0){tm+=l.meta;cm++;if(l.vendas!=null){tv+=l.vendas}if(l.res==='BATEU')bat++}if(l.at>0&&l.fe!=null){at+=l.at;fe+=l.fe}}
+  const atr=convVis().filter(c=>situacao(c)==='ATRASADO').length;
+  tv=0;for(const v of vendVis(1)){const l=linha(v,k);if(l.vendas!=null)tv+=l.vendas}
+  const ml=lojasVis().reduce((s,lj)=>s+metaLoja(lj,k),0);
+  const kp=$('#kpis');if(kp)kp.innerHTML=[[R(ml),(lojasVis().length>1?'Meta das lojas':'Meta da loja')+'<br><small>individuais: '+R(tm)+'</small>'],[R(tv),'Vendido até agora'],[P(ml>0?tv/ml:null),'% da meta da loja'],[bat+' de '+cm,'Vendedores que bateram'],[P(at>0?fe/at:null),'Conversão'],[`<a href="#conversas" style="color:${atr?'var(--brick)':'inherit'}">${atr}</a>`,'Combinados atrasados']].map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+}
+
+function telaMetas(){
+  const lojas=ehNey()?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
+  let h=`<div class="split"><div class="panel"><h2>Importar o PDF de metas</h2>
+  <p class="note">Escolha o PDF do mês (o mesmo que o Claudiney envia). O sistema lê a loja, o mês e a tabela Vendedor · Part. % · Meta individual. Você confere antes de gravar.</p>
+  <div class="drop" id="drop"><p><b>Arraste o PDF aqui</b> ou</p><input type="file" id="pdf" accept="application/pdf,.pdf"></div>
+  <details style="margin-top:12px"><summary>O PDF não abre? Cole o texto da tabela</summary><textarea id="colar" placeholder="JAQUELINE 9,20 R$ 160.000,00"></textarea><button class="ghost sm" data-act="colar" style="margin-top:6px">Ler texto colado</button></details>
+  <p id="impMsg" class="note"></p></div><div id="impArea"></div></div>`;
+  // metas já gravadas
+  const k=ym(ano,mes);const rows=Object.values(S.metas).filter(m=>m.ym===k&&lojasVis().includes(m.loja)).sort((a,b)=>a.loja.localeCompare(b.loja)||b.meta-a.meta);
+  h+=`<div class="panel"><h2>Meta das lojas em ${ymNome(k)}</h2><div class="grid f">${lojas.map(l=>{const x=S.mloja[l.id+'_'+k];return`<label>${esc(l.nome)}<input data-ml="${esc(l.id)}" inputmode="decimal" value="${x&&x.meta>0?esc(x.meta.toLocaleString('pt-BR',{minimumFractionDigits:2})):''}" placeholder="Sem meta lançada (usa a soma: ${esc(R(somaInd(l.id,k)))})"></label>`}).join('')}</div><p class="note">Vem do PDF na importação. Pode corrigir aqui.</p></div>`;
+  h+=`<div class="panel"><h2>Metas gravadas em ${ymNome(k)}</h2>`;
+  if(!rows.length)h+=`<p class="note">Nenhuma meta gravada para este mês${lojas.length>1?'':' nesta loja'}.</p>`;
+  else{h+=`<div class="scroll"><table class="stack"><thead><tr><th>Loja</th><th>Nome no PDF</th><th>Vendedor</th><th class="n">Part. %</th><th class="n">Meta</th></tr></thead><tbody>`+rows.map(m=>{const v=m.vendedorId?S.vend[m.vendedorId]:Object.values(S.vend).find(x=>x.loja===m.loja&&norm(x.nomeRelatorio)===norm(m.nomeRel));return`<tr><td>${esc(lojaNome(m.loja))}</td><td>${esc(m.nomeRel)}</td><td>${v?esc(v.nome):'<span class="tag t-no">Não ligado</span>'}</td><td class="n">${esc((m.part??0).toLocaleString('pt-BR'))}</td><td class="n">${R(m.meta)}</td></tr>`}).join('')+`</tbody></table></div><p class="note">Total: ${R(rows.reduce((s,m)=>s+(m.meta||0),0))}</p>`}
+  return h+`</div>`;
+}
+function telaImport(){
+  const a=$('#impArea');if(!a)return;if(!imp){a.innerHTML='';return}
+  const lojas=ehNey()?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
+  const vsL=Object.values(S.vend).filter(v=>v.loja===imp.loja).sort((x,y)=>x.nome.localeCompare(y.nome));
+  a.innerHTML=`<div class="panel"><h2>Conferir antes de gravar</h2>
+  <div class="grid f"><label>Loja<select id="impLoja">${lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===imp.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></label>
+  <label>Mês<select id="impMes">${MES.map((m,i)=>`<option value="${i+1}" ${i+1===imp.mes?'selected':''}>${m}</option>`).join('')}</select></label>
+  <label>Ano<input id="impAno" inputmode="numeric" value="${esc(imp.ano)}"></label></div>
+  ${imp.lojaPdf&&imp.lojaPdf!==imp.loja?`<p class="banner">O PDF diz <b>Loja ${esc(imp.lojaPdf)}</b>, mas está selecionada ${esc(lojaNome(imp.loja))}. Confira.</p>`:''}
+  <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Nome no PDF</th><th class="n">Part. %</th><th class="n">Meta</th><th>Ligar ao vendedor</th></tr></thead><tbody>
+  ${imp.linhas.map((l,i)=>{const sug=vsL.find(v=>norm(v.nomeRelatorio)===norm(l.nome))||vsL.find(v=>norm(l.nome).startsWith(norm(v.nome)));if(l.liga===undefined)l.liga=sug?sug.id:'__novo';
+    return`<tr><td><b>${esc(l.nome)}</b></td><td class="n">${esc(l.part.toLocaleString('pt-BR'))}</td><td class="n">${l.meta>0?R(l.meta):'Sem meta'}</td><td><select data-imp="${i}">${vsL.map(v=>`<option value="${esc(v.id)}" ${l.liga===v.id?'selected':''}>${esc(v.nome)}</option>`).join('')}<option value="__novo" ${l.liga==='__novo'?'selected':''}>+ Cadastrar como novo vendedor</option><option value="__ign" ${l.liga==='__ign'?'selected':''}>Não importar esta linha</option></select></td></tr>`}).join('')}
+  </tbody></table></div>
+  <div class="grid f" style="margin-top:12px"><label>Meta da loja (do PDF)<input id="impTotal" inputmode="decimal" value="${imp.total!=null?esc(imp.total.toLocaleString('pt-BR',{minimumFractionDigits:2})):''}"></label></div>
+  <p class="note">Soma das metas individuais: ${R(imp.linhas.reduce((s,l)=>s+l.meta,0))}. A meta da loja é guardada à parte e não precisa bater com essa soma.</p>
+  <div class="acts"><button data-act="gravar">Gravar metas de ${esc(MES[imp.mes-1])}/${esc(imp.ano)}</button><button class="ghost" data-act="cancImp">Cancelar</button></div></div>`;
+}
+function linhasDe(items){const rows=[];for(const it of items){if(!it.str.trim())continue;let r=rows.find(r=>Math.abs(r.y-it.y)<3);if(!r){r={y:it.y,its:[]};rows.push(r)}r.its.push(it)}rows.sort((a,b)=>b.y-a.y);return rows.map(r=>r.its.sort((a,b)=>a.x-b.x).map(i=>i.str.trim()).join(' ').replace(/\s+/g,' '))}
+function parseMetas(lines,soTabela){const txt=lines.join('\n'),out={loja:null,ano:null,mes:null,total:null,linhas:[]};
+  const lj=txt.match(/LOJA\s*0?(\d+)/i);if(lj)out.loja=lj[1];
+  const mm=txt.toLowerCase().match(/(janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)[\s\-\/de]*(\d{4})/);
+  if(mm){out.mes=MES.map(m=>m.toLowerCase()).indexOf(mm[1].replace('marco','março'))+1;out.ano=+mm[2]}
+  const tot=txt.match(/META DE VENDAS[\s\S]{0,80}?R\$\s*([\d\.]+,\d{2})/i);if(tot)out.total=num(tot[1]);
+  let dentro=!!soTabela;
+  for(const l of lines){if(/VENDEDOR/i.test(l)&&/PART/i.test(l)){dentro=true;continue}if(dentro&&/META MENSAL|SEMANA/i.test(l))break;if(!dentro)continue;
+    const m=l.match(/^(.+?)\s+(\d{1,3}(?:,\d+)?)\s*%?\s+R\$\s*([\d\.]+,\d{2}|-)/);if(!m)continue;
+    if(/GERENTE|META LOJA|^TOTAL/i.test(m[1])){if(!out.total)out.total=num(m[3]);continue}
+    out.linhas.push({nome:m[1].trim(),part:num(m[2]),meta:num(m[3])||0})}
+  return out}
+function carregaScript(src){return new Promise((ok,er)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=er;document.head.appendChild(s)})}
+async function lerPdf(file){const msg=$('#impMsg');msg.textContent='Lendo o PDF…';
+  try{if(!window.pdfjsLib){await carregaScript('pdf.min.js');await carregaScript('pdf.worker.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js'}
+    const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;let items=[];
+    for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);const c=await pg.getTextContent();items.push(...c.items.map(i=>({str:i.str,x:i.transform[4],y:i.transform[5]-p*10000})))}
+    abreImport(parseMetas(linhasDe(items)));
+  }catch(e){msg.textContent='Não consegui ler este PDF ('+(e.message||e)+'). Tente colar o texto da tabela.'}}
+function abreImport(r){const msg=$('#impMsg');if(!r.linhas.length){msg.textContent='Não encontrei a tabela de metas (Vendedor · Part. % · Meta). Confira o arquivo ou cole o texto.';imp=null;telaImport();return}
+  const vis=lojasVis();let loja=r.loja&&geral().lojas.some(l=>l.id===r.loja)?r.loja:vis[0];if(!vis.includes(loja))loja=vis[0];
+  imp={loja,lojaPdf:r.loja,ano:r.ano||ano,mes:r.mes||mes,total:r.total,linhas:r.linhas};msg.textContent=`Encontrei ${r.linhas.length} vendedores${r.loja?' da Loja '+r.loja:''}${r.mes?' em '+MES[r.mes-1]+'/'+r.ano:''}.`;telaImport()}
+async function gravarImport(){const k=ym(+imp.ano,+imp.mes);let n=0;
+  for(const l of imp.linhas){if(l.liga==='__ign')continue;let vid=l.liga;
+    if(vid==='__novo'){vid=rid();l.ligaFinal=vid;await save('vend',vid,{nome:titulo(l.nome.split(' ')[0]),loja:imp.loja,situacao:'Ativo',nomeRelatorio:l.nome,admissao:'',obs:'Cadastrado pela importação de metas'})}
+    else{const v=S.vend[vid];if(v&&norm(v.nomeRelatorio)!==norm(l.nome))await save('vend',vid,{...v,nomeRelatorio:l.nome})}
+    await save('metas',imp.loja+'_'+k+'_'+vid,{loja:imp.loja,ym:k,nomeRel:l.nome,part:l.part,meta:l.meta,vendedorId:vid,importadoEm:hoje()});n++}
+  if(imp.total>0)await save('mloja',imp.loja+'_'+k,{loja:imp.loja,ym:k,meta:imp.total,importadoEm:hoje()});
+  // remove metas antigas do mesmo mês/loja que não vieram agora
+  const ok=new Set(Object.values(S.metas).filter(m=>m.importadoEm&&m.loja===imp.loja&&m.ym===k).map(m=>m.id));
+  for(const l of imp.linhas)if(l.liga!=='__ign')ok.delete(imp.loja+'_'+k+'_'+(l.ligaFinal||l.liga));
+  for(const id of ok)await del('metas',id);
+  ano=+imp.ano;mes=+imp.mes;imp=null;render();aviso(n+' metas gravadas em '+ymNome(k)+'. Veja na aba Mês.')}
+
+function selVend(id,val,multi){const vs=vendVis();if(multi)return`<div class="chk" id="${id}">${vs.map(v=>`<label><input type="checkbox" value="${esc(v.id)}" ${val&&val.includes(v.id)?'checked':''}>${esc(v.nome)}${lojasVis().length>1?' · '+esc(lojaNome(v.loja)):''}</label>`).join('')||'<span class="note">Cadastre vendedores na aba Equipe.</span>'}</div>`;
+  return`<select id="${id}" required><option value="">Escolha…</option>${vs.map(v=>`<option value="${esc(v.id)}" ${v.id===val?'selected':''}>${esc(v.nome)}${lojasVis().length>1?' · '+esc(lojaNome(v.loja)):''}</option>`).join('')}</select>`}
+const opts=(arr,val)=>arr.map(a=>`<option ${a===val?'selected':''}>${esc(a)}</option>`).join('');
+
+function telaConversas(){const c=editConv?S.conv[editConv]||{}:{data:hoje(),status:'Pendente'};
+  return`<div class="split"><form class="panel f" id="fConv"><h2>${editConv?'Editar conversa':'Registrar conversa'}</h2><div class="grid">
+  <label>Data<input type="date" id="cData" value="${esc(c.data||'')}" required></label><label>Vendedor${selVend('cVend',c.vendedorId)}</label>
+  <label>Tipo<select id="cTipo">${opts(TIPOS_CONV,c.tipo)}</select></label><label class="wide">Assunto<input id="cAssunto" value="${esc(c.assunto||'')}" required></label>
+  <label class="wide">O que foi conversado<textarea id="cConv">${esc(c.conversado||'')}</textarea></label>
+  <label class="wide">O que foi combinado<textarea id="cComb">${esc(c.combinado||'')}</textarea></label>
+  <label>Responsável<input id="cResp" value="${esc(c.responsavel||'')}"></label><label>Prazo<input type="date" id="cPrazo" value="${esc(c.prazo||'')}"></label>
+  <label>Status<select id="cStatus">${opts(STATUS,c.status)}</select></label><label>Data do retorno<input type="date" id="cRet" value="${esc(c.dataRetorno||'')}"></label>
+  <label class="wide">Resultado do retorno<textarea id="cRes">${esc(c.resultado||'')}</textarea></label></div>
+  <div class="acts"><button>${editConv?'Salvar alterações':'Registrar'}</button>${editConv?'<button type="button" class="ghost" data-act="cancConv">Cancelar</button>':''}</div></form>
+  <div><div class="panel"><div class="grid f"><label>Vendedor<select id="flV"><option value="">Todos</option>${vendVis(1).map(v=>`<option value="${esc(v.id)}">${esc(v.nome)}</option>`).join('')}</select></label><label>Mostrar<select id="flS"><option value="">Todas</option><option value="abertos">Combinados em aberto</option><option value="atrasados">Só atrasados</option></select></label></div></div><div class="cards" id="lsConv"></div></div></div>`}
+function listaConversas(){const el=$('#lsConv');if(!el)return;const fv=$('#flV').value,fs=$('#flS').value;
+  let cs=convVis().filter(c=>(!fv||c.vendedorId===fv)&&(!fs||(fs==='atrasados'?situacao(c)==='ATRASADO':!['Concluído','Cancelado'].includes(c.status)))).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  el.innerHTML=cs.length?cs.map(c=>{const v=S.vend[c.vendedorId],st=situacao(c);return`<article class="card"><div class="hd"><h3>${esc(v.nome)} · ${esc(c.assunto)}</h3><span class="note">${dBR(c.data)} · ${esc(c.tipo)}</span></div>
+  <div class="acts" style="margin-top:6px"><span class="tag t-mid">${esc(c.status)}</span>${st?`<span class="tag ${st==='ATRASADO'?'t-no':'t-ok'}">${st}${c.prazo?' · prazo '+dBR(c.prazo):''}</span>`:''}</div>
+  <dl>${c.conversado?`<dt>Conversado</dt><dd>${esc(c.conversado)}</dd>`:''}${c.combinado?`<dt>Combinado</dt><dd>${esc(c.combinado)}${c.responsavel?' (resp.: '+esc(c.responsavel)+')':''}</dd>`:''}${c.resultado?`<dt>Retorno ${dBR(c.dataRetorno)}</dt><dd>${esc(c.resultado)}</dd>`:''}</dl>
+  <div class="acts"><button class="ghost sm" data-act="editConv" data-id="${esc(c.id)}">Editar / dar retorno</button>${confirmDel===c.id?`<button class="red sm" data-act="delConv" data-id="${esc(c.id)}">Confirmar exclusão</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(c.id)}">Excluir</button>`}</div></article>`}).join(''):'<p class="note panel">Nenhuma conversa registrada com esse filtro.</p>'}
+
+function telaTreinos(){const t=editTrein?S.trein[editTrein]||{}:{data:hoje(),tipo:'Interno'};
+  return`<div class="split"><form class="panel f" id="fTrein"><h2>${editTrein?'Editar treinamento':'Registrar treinamento'}</h2><div class="grid">
+  <label>Data<input type="date" id="tData" value="${esc(t.data||'')}" required></label><label>Tipo<select id="tTipo">${opts(TIPOS_TREIN,t.tipo)}</select></label>
+  ${editTrein?'<label class="wide">Vendedor'+selVend('tVend',t.vendedorId)+'</label>':'<div class="wide"><span class="note">Quem participou</span>'+selVend('tVends',[],1)+'</div>'}
+  <label class="wide">Tema do treinamento<input id="tTema" value="${esc(t.tema||'')}" required></label>
+  <label>Instrutor / responsável<input id="tInst" value="${esc(t.instrutor||'')}"></label><label>Carga horária (h)<input id="tHoras" inputmode="decimal" value="${esc(t.horas??'')}"></label>
+  <label class="wide">O que deve melhorar<textarea id="tMelh">${esc(t.melhorar||'')}</textarea></label><label class="wide">Observações<textarea id="tObs">${esc(t.obs||'')}</textarea></label></div>
+  <div class="acts"><button>${editTrein?'Salvar alterações':'Registrar'}</button>${editTrein?'<button type="button" class="ghost" data-act="cancTrein">Cancelar</button>':''}</div>
+  <p class="note">O efeito compara os 3 meses antes com os 3 meses depois do mês do treinamento (o próprio mês fica de fora), em % da meta e em conversão. Mostra se os números mudaram, não prova que foi por causa do treinamento.</p></form>
+  <div class="panel"><h2>Treinamentos e efeito</h2><div class="scroll"><table class="stack" id="lsTrein"></table></div></div></div>`}
+function listaTreinos(){const el=$('#lsTrein');if(!el)return;const ts=treinVis().sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  el.innerHTML=`<thead><tr><th>Data</th><th>Vendedor</th><th>Tema</th><th class="n">% meta antes → depois</th><th class="n">Conversão antes → depois</th><th>Efeito</th><th></th></tr></thead><tbody>`+(ts.length?ts.map(t=>{const e=efeito(t);return`<tr><td>${dBR(t.data)}</td><td>${esc(S.vend[t.vendedorId].nome)}</td><td>${esc(t.tema)}<div class="note">${esc(t.tipo)}${t.horas?' · '+esc(t.horas)+'h':''}</div></td>
+  <td class="n">${e.antes?P(e.antes.pct)+' → '+P(e.depois.pct)+'<div class="note">'+PP(e.dm)+'</div>':'—'}</td><td class="n">${e.antes?P(e.antes.conv)+' → '+P(e.depois.conv)+'<div class="note">'+PP(e.dc)+'</div>':'—'}</td><td>${tagEf(e.txt)}</td>
+  <td><button class="ghost sm" data-act="editTrein" data-id="${esc(t.id)}">Editar</button> ${confirmDel===t.id?`<button class="red sm" data-act="delTrein" data-id="${esc(t.id)}">Confirmar</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(t.id)}">Excluir</button>`}</td></tr>`}).join(''):'<tr><td colspan="7" class="note">Nenhum treinamento registrado.</td></tr>')+'</tbody>'}
+
+function resumoAno(){const ks=MES.map((_,i)=>ym(ano,i+1));const rows=vendVis(1).map(v=>{let mt=0,vs=0,ms=0,cm=0,bat=0,at=0,fe=0,mv=0,vsM=0;
+  for(const k of ks){const l=linha(v,k);if(l.vendas!=null){vs+=l.vendas;mv++}if(l.meta>0){cm++;mt+=l.meta;if(l.vendas!=null){ms+=l.meta;vsM+=l.vendas}if(l.res==='BATEU')bat++}if(l.at>0){at+=l.at;fe+=l.fe||0}}
+  const cv=Object.values(S.conv).filter(c=>c.vendedorId===v.id&&(c.data||'').startsWith(ano));
+  return{v,vs,ms,mt,ating:ms>0?vsM/ms:null,cm,bat,at,fe,conv:at>0?fe/at:null,ticket:fe>0?vs/fe:null,media:mv?vs/mv:null,nconv:cv.length,abertos:Object.values(S.conv).filter(c=>c.vendedorId===v.id&&!['Concluído','Cancelado'].includes(c.status)).length,atras:Object.values(S.conv).filter(c=>c.vendedorId===v.id&&situacao(c)==='ATRASADO').length,ntr:Object.values(S.trein).filter(t=>t.vendedorId===v.id&&(t.data||'').startsWith(ano)).length}});
+  const ord=rows.filter(r=>r.ating!=null).sort((a,b)=>b.ating-a.ating);rows.forEach(r=>r.rank=r.ating==null?null:ord.indexOf(r)+1);rows.sort((a,b)=>(a.rank??99)-(b.rank??99));return rows}
+function porMes(lojas){return MES.map((nm,i)=>{const k=ym(ano,i+1);let tm=lojas.reduce((s,lj)=>s+metaLoja(lj,k),0),tv=0,bat=0,at=0,fe=0;for(const v of Object.values(S.vend).filter(v=>lojas.includes(v.loja))){const l=linha(v,k);if(l.vendas!=null)tv+=l.vendas;if(l.meta>0){if(l.res==='BATEU')bat++}if(l.at>0){at+=l.at;fe+=l.fe||0}}return{nm,tm,tv,pct:tm>0&&tv>0?tv/tm:null,bat,at,conv:at>0?fe/at:null}})}
+function telaRel(){const rows=resumoAno(),lv=lojasVis();
+  let h=`<div class="panel"><div class="hd" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center"><h2 style="margin:0">Resumo anual ${ano}${lv.length===1?' · '+esc(lojaNome(lv[0])):''}</h2><button class="ghost sm noprint" data-act="copiar">Copiar relatório em texto</button></div>
+  <p class="note">Ranking pelo atingimento anual (vendas ÷ metas, só meses com meta e venda lançada).</p><div class="scroll"><table class="stack"><thead><tr><th class="n">#</th><th>Vendedor</th>${lv.length>1?'<th>Loja</th>':''}<th class="n">Vendas</th><th class="n">Metas</th><th class="n">Atingimento</th><th class="n">Bateu</th><th class="n">Atendim.</th><th class="n">Conversão</th><th class="n">Ticket</th><th class="n">Média/mês</th><th class="n">Conversas</th><th class="n">Em aberto</th><th class="n">Atrasados</th><th class="n">Treinos</th></tr></thead><tbody>`+
+  rows.map(r=>`<tr><td class="n">${r.rank??'—'}</td><td><b>${esc(r.v.nome)}</b>${r.v.situacao==='Inativo'?' <span class="note">(inativo)</span>':''}</td>${lv.length>1?`<td class="nw">${esc(lojaNome(r.v.loja))}</td>`:''}<td class="n">${R(r.vs)}</td><td class="n">${R(r.mt)}</td><td class="n">${P(r.ating)}</td><td class="n">${r.bat} de ${r.cm}</td><td class="n">${r.at||'—'}</td><td class="n">${P(r.conv)}</td><td class="n">${R(r.ticket)}</td><td class="n">${R(r.media)}</td><td class="n">${r.nconv}</td><td class="n">${r.abertos}</td><td class="n" style="${r.atras?'color:var(--brick);font-weight:700':''}">${r.atras}</td><td class="n">${r.ntr}</td></tr>`).join('')+`</tbody></table></div></div>`;
+  const pm=porMes(lv);h+=`<div class="panel"><h2>Mês a mês ${ano}</h2><div class="scroll"><table class="stack"><thead><tr><th>Mês</th><th class="n">Meta da loja</th><th class="n">Vendas</th><th style="min-width:160px">% da meta da loja</th><th class="n">Bateram</th><th class="n">Atendimentos</th><th class="n">Conversão</th></tr></thead><tbody>`+pm.map(m=>`<tr><td>${m.nm}</td><td class="n">${m.tm?R(m.tm):'—'}</td><td class="n">${m.tv?R(m.tv):'—'}</td><td>${m.pct==null?'—':P(m.pct)+`<div class="bar"><i class="${m.pct>=1?'ok':'no'}" style="width:${Math.min(100,m.pct*100)}%"></i></div>`}</td><td class="n">${m.tm?m.bat:'—'}</td><td class="n">${m.at||'—'}</td><td class="n">${P(m.conv)}</td></tr>`).join('')+`</tbody></table></div></div>`;
+  if(ehNey()&&!fLoja){h+=`<div class="panel"><h2>Comparativo entre lojas ${ano}</h2><div class="scroll"><table class="stack"><thead><tr><th>Loja</th><th class="n">Meta da loja</th><th class="n">Vendas</th><th class="n">Atingimento</th><th class="n">Conversão</th><th class="n">Combinados atrasados</th><th class="n">Treinamentos</th></tr></thead><tbody>`+geral().lojas.map(l=>{const m=porMes([l.id]);const tm=m.reduce((s,x)=>s+(x.tv?x.tm:0),0),tv=m.reduce((s,x)=>s+x.tv,0),at=m.reduce((s,x)=>s+x.at,0),fe=m.reduce((s,x)=>s+(x.conv||0)*x.at,0);const vids=Object.values(S.vend).filter(v=>v.loja===l.id).map(v=>v.id);return`<tr><td><b>${esc(l.nome)}</b></td><td class="n">${R(tm)}</td><td class="n">${R(tv)}</td><td class="n">${P(tm?tv/tm:null)}</td><td class="n">${P(at?fe/at:null)}</td><td class="n">${Object.values(S.conv).filter(c=>vids.includes(c.vendedorId)&&situacao(c)==='ATRASADO').length}</td><td class="n">${Object.values(S.trein).filter(t=>vids.includes(t.vendedorId)&&(t.data||'').startsWith(ano)).length}</td></tr>`}).join('')+`</tbody></table></div></div>`}
+  const atr=convVis().filter(c=>situacao(c)==='ATRASADO');h+=`<div class="panel"><h2>Combinados atrasados (${atr.length})</h2>${atr.length?'<ul>'+atr.map(c=>`<li><b>${esc(S.vend[c.vendedorId].nome)}</b>: ${esc(c.combinado||c.assunto)} · prazo ${dBR(c.prazo)}${c.responsavel?' · resp. '+esc(c.responsavel):''}</li>`).join('')+'</ul>':'<p class="note">Nenhum combinado atrasado.</p>'}</div>`;
+  return h}
+function textoRel(){const rows=resumoAno(),lv=lojasVis();let t=`RESUMO ANUAL ${ano} — ${lv.map(lojaNome).join(', ')}\n\n`;rows.forEach(r=>{t+=`${r.rank??'-'}. ${r.v.nome}: vendas ${R(r.vs)}, metas ${R(r.ms)}, atingimento ${P(r.ating)}, bateu ${r.bat}/${r.cm}, conversão ${P(r.conv)}, combinados atrasados ${r.atras}\n`});
+  t+=`\nMÊS A MÊS\n`;porMes(lv).filter(m=>m.tm||m.tv).forEach(m=>{t+=`${m.nm}: meta ${R(m.tm)}, vendas ${R(m.tv)}, ${P(m.pct)}, bateram ${m.bat}\n`});
+  t+=`\nTREINAMENTOS\n`;treinVis().forEach(x=>{const e=efeito(x);t+=`${dBR(x.data)} ${S.vend[x.vendedorId].nome} — ${x.tema}: ${e.txt} (% meta ${PP(e.dm)}, conversão ${PP(e.dc)})\n`});return t}
+
+function telaEquipe(){const vs=vendVis(1);const lojas=ehNey()?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
+  return`<div class="panel"><h2>Equipe</h2><p class="note">"Nome no PDF de metas" é como o nome aparece no PDF; é por ele que a meta entra sozinha. A importação preenche isso quando você liga a linha ao vendedor.</p><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Loja</th><th>Situação</th><th>Nome no PDF de metas</th><th>Admissão</th><th>Observação</th></tr></thead><tbody>`+
+  vs.map(v=>`<tr data-eq="${esc(v.id)}"><td><input data-e="nome" value="${esc(v.nome)}"></td><td><select data-e="loja" ${ehNey()?'':'disabled'}>${geral().lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===v.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></td><td><select data-e="situacao">${opts(['Ativo','Período inicial','Férias / afastado','Inativo'],v.situacao)}</select></td><td><input data-e="nomeRelatorio" value="${esc(v.nomeRelatorio||'')}"></td><td><input type="date" data-e="admissao" value="${esc(v.admissao||'')}"></td><td><input data-e="obs" value="${esc(v.obs||'')}"></td></tr>`).join('')+
+  `</tbody></table></div><form id="fNovo" class="grid f" style="margin-top:16px"><label>Novo vendedor<input id="nNome" required placeholder="Nome"></label><label>Loja<select id="nLoja">${lojas.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select></label><label>Nome no PDF (opcional)<input id="nRel"></label><label>&nbsp;<button>Adicionar</button></label></form></div>`}
+
+function telaAcessos(){const g=geral();
+  return`<div class="panel"><h2>Usuários</h2><p class="note">Cada gerente entra com usuário e senha e vê só a filial dele. O administrador vê todas.</p><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Filial</th><th>Nova senha</th><th></th></tr></thead><tbody>${S.usuarios.map(u=>`<tr data-uid="${esc(u.user_id)}"><td><input data-u="nome" value="${esc(u.nome)}"></td><td><b>${esc(u.usuario)}</b></td><td><select data-u="papel"><option value="gerente" ${u.papel==='gerente'?'selected':''}>Gerente</option><option value="admin" ${u.papel==='admin'?'selected':''}>Administrador</option></select></td><td><select data-u="loja"><option value="">—</option>${g.lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===u.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></td><td><div style="display:flex;gap:6px"><input data-u="senha" placeholder="mín. 6 caracteres" style="min-width:140px"><button class="ghost sm" data-act="trocaSenha" data-id="${esc(u.user_id)}">Trocar</button></div></td><td>${u.user_id===meuId?'':confirmDel===u.user_id?`<button class="red sm" data-act="remUser" data-id="${esc(u.user_id)}">Confirmar</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(u.user_id)}">Remover</button>`}</td></tr>`).join('')}</tbody></table></div>
+  <form id="fUser" class="grid f" style="margin-top:16px"><label>Nome<input id="uNome" required></label><label>Usuário (para entrar)<input id="uUser" required autocapitalize="none" placeholder="ex.: fabiojunior"></label><label>Senha inicial<input id="uSenha" required minlength="6"></label><label>Perfil<select id="uPapel"><option value="gerente">Gerente</option><option value="admin">Administrador</option></select></label><label>Filial<select id="uLoja">${g.lojas.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select></label><label>&nbsp;<button>Criar usuário</button></label></form></div>
+  <div class="panel"><h2>Lojas</h2><div class="grid f">${g.lojas.map(l=>`<label>Nome da loja ${esc(l.id)}<input data-loja="${esc(l.id)}" value="${esc(l.nome)}"></label>`).join('')}</div></div>
+  <div class="panel"><h2>Efeito dos treinamentos</h2><div class="grid f"><label>Mudança mínima em % da meta (pontos)<input id="limMeta" inputmode="decimal" value="${esc(g.limMeta??5)}"></label><label>Mudança mínima em conversão (pontos)<input id="limConv" inputmode="decimal" value="${esc(g.limConv??3)}"></label></div></div>`}
+async function fn(body){const{data,error}=await sb.functions.invoke('usuarios',{body});if(error){let m=error.message;try{const j=await error.context.json();m=j.erro||m}catch(_){}aviso(m);return null}if(data&&data.erro){aviso(data.erro);return null}return data}
+async function carregaUsuarios(){const{data}=await sb.from('perfis').select('*').order('nome');S.usuarios=data||[]}
+function telaLogin(msg){return`<div style="min-height:60vh;display:grid;place-items:center"><form id="fLogin" class="panel f" style="width:min(420px,100%);padding:28px;display:grid;gap:14px"><h2 style="margin:0">Entrar</h2><p class="note" style="margin:0">Use o usuário e a senha que o Claudiney passou.</p><label>Usuário<input id="lUser" autocomplete="username" autocapitalize="none" required></label><label>Senha<input id="lSenha" type="password" autocomplete="current-password" required></label><button class="red">Entrar</button><p class="note" id="lMsg" style="margin:0;color:var(--brick)">${esc(msg||'')}</p><p class="note" style="margin:0">Esqueceu a senha? Peça ao Claudiney para trocar.</p></form></div>`}
+function telaMinhaSenha(){return`<div class="panel" style="max-width:480px"><h2>Trocar minha senha</h2><form id="fMinha" class="f" style="display:grid;gap:12px"><label>Nova senha<input id="mS1" type="password" minlength="6" required autocomplete="new-password"></label><label>Repita a nova senha<input id="mS2" type="password" minlength="6" required autocomplete="new-password"></label><div class="acts"><button>Salvar senha</button><a href="#mes" class="note" style="align-self:center">Voltar</a></div></form></div>`}
+
+/* ---------- render ---------- */
+function render(){header();const m=$('#main');
+  if(!papel){m.innerHTML=telaLogin(loginMsg);return}
+  let banner='';
+  if(route==='senha'){m.innerHTML=telaMinhaSenha();return}
+  if(route==='acessos'&&!ehNey())route='mes';
+  const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos}[route]||telaMes;
+  m.innerHTML=banner+t();dados()}
+let loginMsg='';
+function dados(){if(route==='mes')pintaMes();if(route==='metas')telaImport();if(route==='conversas')listaConversas();if(route==='treinamentos')listaTreinos()}
+function editando(){const a=document.activeElement;return a&&$('#main').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
+function mudou(){ if(!papel)return; if(editando()||route==='conversas'&&$('#fConv')&&formSujo('#fConv')||route==='treinamentos'&&formSujo('#fTrein')||imp&&route==='metas'){pend=true;dados();return}render()}
+const sujos=new Set();function formSujo(s){return sujos.has(s)}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!editando()&&!sujos.size&&!imp){pend=false;render()}},50));
+
+/* ---------- eventos ---------- */
+$('#fMes').onchange=e=>{mes=+e.target.value;render()};$('#fAno').onchange=e=>{ano=+e.target.value;render()};
+$('#fLoja').onchange=e=>{fLoja=e.target.value;render()};$('#verComo').onchange=e=>{verComo=e.target.value;fLoja='';render()};
+window.addEventListener('hashchange',()=>{route=location.hash.slice(1)||'mes';sujos.clear();editConv=editTrein=null;confirmDel=null;render();scrollTo(0,0)});
+const M=$('#main');
+M.addEventListener('input',e=>{const f=e.target.closest('form');if(f&&(f.id==='fConv'||f.id==='fTrein'))sujos.add('#'+f.id)});
+M.addEventListener('change',async e=>{const t=e.target;
+  if(t.id==='flV'||t.id==='flS')return listaConversas();
+  if(t.dataset.imp!=null){imp.linhas[+t.dataset.imp].liga=t.value;return}
+  if(t.id==='impLoja'){imp.loja=t.value;imp.linhas.forEach(l=>delete l.liga);return telaImport()}
+  if(t.id==='impTotal'){imp.total=num(t.value);return}if(t.id==='impMes'){imp.mes=+t.value;return telaImport()}if(t.id==='impAno'){imp.ano=+t.value||ano;return telaImport()}
+  if(t.id==='pdf'&&t.files[0])return lerPdf(t.files[0]);
+  if(t.dataset.f){const vid=t.dataset.vid||t.closest('tr[data-vid]')?.dataset.vid;const v=S.vend[vid];if(!v)return;const k=ym(ano,mes),id=vid+'_'+k;const a={...(S.acomp[id]||{vendedorId:vid,loja:v.loja,ym:k})};
+    const f=t.dataset.f;if(['vendas','atend','fech'].includes(f)){const n=num(t.value);if(t.value.trim()&&n==null){t.style.borderColor='var(--brick)';return}t.style.borderColor='';a[f]=n}else a[f]=t.value;a.loja=v.loja;
+    await save('acomp',id,a);return pintaMes()}
+  if(t.dataset.ml){const k=ym(ano,mes),n=num(t.value);const id=t.dataset.ml+'_'+k;if(n>0)await save('mloja',id,{loja:t.dataset.ml,ym:k,meta:n,importadoEm:''});else await del('mloja',id);return}
+  if(t.dataset.u&&t.dataset.u!=='senha'){const tr=t.closest('tr'),u=S.usuarios.find(x=>x.user_id===tr.dataset.uid);if(!u)return;u[t.dataset.u]=t.value||null;if(u.papel==='gerente'&&!u.loja){aviso('Escolha a filial do gerente.');return}const r=await fn({acao:'alterar',user_id:u.user_id,nome:u.nome,papel:u.papel,loja:u.loja});if(r)aviso('Usuário atualizado.');return}
+  if(t.dataset.e){const id=t.closest('tr').dataset.eq,v=S.vend[id];return save('vend',id,{...v,[t.dataset.e]:t.value})}
+  if(t.dataset.loja){const g=structuredClone(geral());g.lojas.find(l=>l.id===t.dataset.loja).nome=t.value;return saveGeral(g).then(header)}
+  if(t.id==='limMeta'||t.id==='limConv'){const g=structuredClone(geral());g[t.id]=num(t.value)??(t.id==='limMeta'?5:3);return saveGeral(g)}
+});
+M.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+  if(a==='obs')return $('#obs-'+CSS.escape(id)).classList.toggle('hidden');
+  if(a==='gravar')return gravarImport();if(a==='cancImp'){imp=null;return render()}
+  if(a==='colar'){const tx=$('#colar').value.split(/\n/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);return abreImport(parseMetas(tx,!/VENDEDOR/i.test(tx.join(' '))))}
+  if(a==='editConv'){editConv=id;sujos.clear();render();return scrollTo(0,0)}if(a==='cancConv'){editConv=null;sujos.clear();return render()}
+  if(a==='editTrein'){editTrein=id;sujos.clear();render();return scrollTo(0,0)}if(a==='cancTrein'){editTrein=null;sujos.clear();return render()}
+  if(a==='askDel'){confirmDel=id;return route==='acessos'?render():dados()}
+  if(a==='delConv'){confirmDel=null;await del('conv',id);return render()}if(a==='delTrein'){confirmDel=null;await del('trein',id);return render()}
+  if(a==='copiar'){try{await navigator.clipboard.writeText(textoRel());b.textContent='Copiado'}catch(_){b.textContent='Não foi possível copiar'}return}
+  if(a==='trocaSenha'){const inp=b.closest('tr').querySelector('[data-u=senha]');const r=await fn({acao:'senha',user_id:id,senha:inp.value});if(r){inp.value='';aviso('Senha trocada.')}return}
+  if(a==='remUser'){confirmDel=null;const r=await fn({acao:'remover',user_id:id});if(r){await carregaUsuarios();render()}return}
+});
+M.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,v=s=>$(s).value.trim();
+  if(f.id==='fConv'){const id=editConv||rid();const vend=S.vend[v('#cVend')];if(!vend)return;
+    await save('conv',id,{data:v('#cData'),vendedorId:vend.id,loja:vend.loja,tipo:v('#cTipo'),assunto:v('#cAssunto'),conversado:v('#cConv'),combinado:v('#cComb'),responsavel:v('#cResp'),prazo:v('#cPrazo'),status:v('#cStatus'),dataRetorno:v('#cRet'),resultado:v('#cRes')});editConv=null;sujos.clear();return render()}
+  if(f.id==='fTrein'){const base={data:v('#tData'),tipo:v('#tTipo'),tema:v('#tTema'),instrutor:v('#tInst'),horas:num(v('#tHoras')),melhorar:v('#tMelh'),obs:v('#tObs')};
+    if(editTrein){const vend=S.vend[v('#tVend')];if(!vend)return;await save('trein',editTrein,{...base,vendedorId:vend.id,loja:vend.loja})}
+    else{const ids=[...document.querySelectorAll('#tVends input:checked')].map(i=>i.value);if(!ids.length){aviso('Marque quem participou.');return}for(const vid of ids)await save('trein',rid(),{...base,vendedorId:vid,loja:S.vend[vid].loja})}
+    editTrein=null;sujos.clear();return render()}
+  if(f.id==='fNovo'){const n=v('#nNome');if(!n)return;await save('vend',rid(),{nome:n,loja:$('#nLoja').value,situacao:'Ativo',nomeRelatorio:v('#nRel'),admissao:'',obs:''});return render()}
+  if(f.id==='fUser'){const p=v('#uPapel');const r=await fn({acao:'criar',nome:v('#uNome'),usuario:v('#uUser'),senha:v('#uSenha'),papel:p,loja:p==='admin'?null:$('#uLoja').value});if(r){await carregaUsuarios();render();aviso('Usuário '+r.usuario+' criado.')}return}
+  if(f.id==='fMinha'){if(v('#mS1')!==v('#mS2')){aviso('As senhas não são iguais.');return}const{error}=await sb.auth.updateUser({password:v('#mS1')});if(error){aviso('Não foi possível trocar: '+error.message);return}location.hash='#mes';aviso('Senha trocada.');return}
+  if(f.id==='fLogin'){const u=v('#lUser').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s/g,'');$('#lMsg').textContent='Entrando…';const{error}=await sb.auth.signInWithPassword({email:u+DOM,password:$('#lSenha').value});if(error){loginMsg=/invalid/i.test(error.message)?'Usuário ou senha incorretos.':error.message;$('#lMsg').textContent=loginMsg;return}loginMsg='';return entrar()}
+});
+const drop=e=>{const d=e.target.closest&&e.target.closest('#drop');if(!d)return;e.preventDefault();if(e.type==='drop'&&e.dataTransfer.files[0])lerPdf(e.dataTransfer.files[0])};
+M.addEventListener('dragover',drop);M.addEventListener('drop',drop);
+
+/* ---------- dados ---------- */
+async function lerTudo(tab){let out=[],de=0;for(;;){const{data,error}=await sb.from(tab).select('id,data').range(de,de+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;de+=1000}return out}
+async function carregar(){
+  const[lj,cf]=await Promise.all([sb.from('lojas').select('*').order('id'),sb.from('config').select('*').eq('id','geral').maybeSingle()]);
+  const c=(cf.data&&cf.data.data)||{};S.geral={lojas:(lj.data||[]).map(l=>({id:l.id,nome:l.nome})),limMeta:c.limMeta??5,limConv:c.limConv??3};
+  const ks=Object.keys(COLS);const rs=await Promise.all(ks.map(k=>lerTudo(COLS[k])));
+  ks.forEach((k,i)=>{const o={};for(const r of rs[i])o[r.id]={...r.data,id:r.id};S[k]=o});
+  if(perfil&&perfil.papel==='admin')await carregaUsuarios();
+}
+async function entrar(){
+  const{data:{user}}=await sb.auth.getUser();if(!user){papel=null;return render()}
+  meuId=user.id;const{data:p}=await sb.from('perfis').select('*').eq('user_id',user.id).maybeSingle();
+  if(!p){await sb.auth.signOut();papel=null;loginMsg='Usuário sem perfil. Fale com o Claudiney.';return render()}
+  perfil=p;papel=p.papel==='admin'?{tipo:'ney'}:{tipo:'gerente',loja:p.loja};verComo='ney';
+  $('#main').innerHTML='<p class="note">Carregando dados…</p>';header();
+  try{await carregar()}catch(e){$('#main').innerHTML='<div class="banner">Não foi possível carregar os dados ('+esc(e.message||e)+'). Recarregue a página.</div>';return}
+  render()}
+async function atualizar(){if(!papel||document.hidden)return;try{await carregar();mudou()}catch(_){}}
+window.addEventListener('focus',atualizar);setInterval(atualizar,120000);
+$('#btSair').onclick=async()=>{await sb.auth.signOut();papel=null;perfil=null;for(const k of Object.keys(COLS))S[k]={};S.usuarios=[];render()};
+$('#btSenha').onclick=()=>{location.hash='#senha'};
+route=location.hash.slice(1)||'mes';header();
+sb.auth.getSession().then(({data})=>data.session?entrar():render());
+}
+</script>
+</body>
+</html>

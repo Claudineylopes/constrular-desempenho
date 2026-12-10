@@ -115,8 +115,8 @@ const dBR=s=>s?s.split('-').reverse().join('/'):'—';
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const titulo=s=>String(s||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
 
-const S={geral:null,vend:{},metas:{},mloja:{},acomp:{},conv:{},trein:{},usuarios:[]};
-const COLS={vend:'vendedores',metas:'metas',mloja:'metas_loja',acomp:'acompanhamento',conv:'conversas',trein:'treinamentos'};
+const S={geral:null,vend:{},metas:{},mloja:{},acomp:{},conv:{},trein:{},atas:{},usuarios:[]};
+const COLS={vend:'vendedores',metas:'metas',mloja:'metas_loja',acomp:'acompanhamento',conv:'conversas',trein:'treinamentos',atas:'atas'};
 const SB_URL='https://vgeoacnvjlvxpuqffjnf.supabase.co',SB_KEY='sb_publishable_DAIrXkRE_WuQT7LMhYHiow__wJxv28f',DOM='@constrular.local';
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
 let perfil=null,meuId=null,papel=null,verComo='ney',route='mes',pend=false,editConv=null,editTrein=null,imp=null,confirmDel=null,nomes={};
@@ -155,7 +155,7 @@ const convVis=()=>Object.values(S.conv).filter(c=>{const v=S.vend[c.vendedorId];
 const treinVis=()=>Object.values(S.trein).filter(c=>{const v=S.vend[c.vendedorId];return v&&lojasVis().includes(v.loja)});
 
 /* ---------- cabeçalho ---------- */
-const ROTAS=[['mes','Mês'],['metas','Importar metas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários']];
+const ROTAS=[['mes','Mês'],['metas','Importar metas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['atas','Atas'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários']];
 function header(){
   $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[1]}</a>`).join('');
   const g=geral();
@@ -338,18 +338,56 @@ async function carregaUsuarios(){const{data}=await sb.from('perfis').select('*')
 function telaLogin(msg){return`<div style="min-height:60vh;display:grid;place-items:center"><form id="fLogin" class="panel f" style="width:min(420px,100%);padding:28px;display:grid;gap:14px"><h2 style="margin:0">Entrar</h2><p class="note" style="margin:0">Use o usuário e a senha que o Claudiney passou.</p><label>Usuário<input id="lUser" autocomplete="username" autocapitalize="none" required></label><label>Senha<input id="lSenha" type="password" autocomplete="current-password" required></label><button class="red">Entrar</button><p class="note" id="lMsg" style="margin:0;color:var(--brick)">${esc(msg||'')}</p><p class="note" style="margin:0">Esqueceu a senha? Peça ao Claudiney para trocar.</p></form></div>`}
 function telaMinhaSenha(){return`<div class="panel" style="max-width:480px"><h2>Trocar minha senha</h2><form id="fMinha" class="f" style="display:grid;gap:12px"><label>Nova senha<input id="mS1" type="password" minlength="6" required autocomplete="new-password"></label><label>Repita a nova senha<input id="mS2" type="password" minlength="6" required autocomplete="new-password"></label><div class="acts"><button>Salvar senha</button><a href="#mes" class="note" style="align-self:center">Voltar</a></div></form></div>`}
 
+/* ---------- atas ---------- */
+const MB=n=>(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:1})+' MB';
+function telaAtas(){const lojas=geral().lojas.filter(l=>lojasVis().includes(l.id));
+  return`<div class="split"><form class="panel f" id="fAta"><h2>Enviar ata de reunião</h2><div class="grid">
+  <label>Data<input type="date" id="aData" value="${hoje()}" required></label>
+  <label>Filial<select id="aLoja">${lojas.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select></label>
+  <label class="wide">Assunto<input id="aTit" required placeholder="Ex.: Reunião de metas de dezembro"></label>
+  <label class="wide">Participantes<input id="aPart" placeholder="Ex.: Aurélio, Layza, Gabriel"></label>
+  <label class="wide">Principais decisões (opcional)<textarea id="aRes"></textarea></label>
+  <label class="wide">Arquivos (PDF ou fotos)<input type="file" id="aArq" multiple accept="application/pdf,image/*"></label></div>
+  <p class="note">Fotos são reduzidas automaticamente antes do envio (ficam com poucas centenas de KB). PDF até 5 MB. Uma ata com várias páginas pode ir com várias fotos.</p>
+  <p class="note" id="aMsg"></p><div class="acts"><button id="aBtn">Enviar ata</button></div></form>
+  <div><div class="panel" id="atasUso"></div><div class="cards" id="lsAtas"></div></div></div>`}
+function listaAtas(){const el=$('#lsAtas');if(!el)return;const lv=lojasVis();
+  const as=Object.values(S.atas).filter(a=>lv.includes(a.loja)).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  const tot=Object.values(S.atas).reduce((s,a)=>s+(a.arquivos||[]).reduce((t,f)=>t+(f.tamanho||0),0),0);
+  $('#atasUso').innerHTML=`<h2 style="margin:0 0 6px">Atas (${as.length})</h2><p class="note" style="margin:0">Espaço usado ${ehNey()?'no total':'pelas atas que você vê'}: ${MB(tot)} de 1.024 MB do plano grátis.</p><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,tot/1073741824*100)}%"></i></div>`;
+  el.innerHTML=as.length?as.map(a=>`<article class="card"><div class="hd"><h3>${esc(a.titulo)}</h3><span class="note">${dBR(a.data)}${lv.length>1?' · '+esc(lojaNome(a.loja)):''}</span></div>
+  ${a.participantes?`<p class="note">Participantes: ${esc(a.participantes)}</p>`:''}${a.resumo?`<p>${esc(a.resumo)}</p>`:''}
+  <div class="acts">${(a.arquivos||[]).map((f,i)=>`<button class="ghost sm" data-act="abrirArq" data-id="${esc(a.id)}" data-i="${i}">${f.tipo==='application/pdf'?'Abrir PDF':'Ver foto '+(i+1)} <span class="note">${MB(f.tamanho||0)}</span></button>`).join('')}
+  ${confirmDel===a.id?`<button class="red sm" data-act="delAta" data-id="${esc(a.id)}">Confirmar exclusão</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(a.id)}">Excluir</button>`}</div>
+  <p class="note" style="margin-top:6px">Enviada por ${esc(a.enviadoPor||'—')}</p></article>`).join(''):'<p class="note panel">Nenhuma ata enviada ainda.</p>'}
+async function reduzir(file){
+  if(file.type==='application/pdf'){if(file.size>5242880)throw new Error(file.name+' tem '+MB(file.size)+'. O limite para PDF é 5 MB.');return{blob:file,tipo:'application/pdf',ext:'pdf'}}
+  if(!file.type.startsWith('image/'))throw new Error(file.name+' não é PDF nem foto.');
+  let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(_){throw new Error('Não consegui abrir a foto '+file.name+'. Tente tirar a foto em JPG.')}
+  for(const[lado,q]of[[1600,.7],[1280,.6],[1024,.5]]){const k=Math.min(1,lado/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(blob&&(blob.size<=800000||lado===1024))return{blob,tipo:'image/jpeg',ext:'jpg'}}
+}
+async function enviarAta(){const msg=$('#aMsg'),bt=$('#aBtn'),files=[...$('#aArq').files];if(!files.length){msg.textContent='Escolha pelo menos um arquivo.';return}
+  bt.disabled=true;const id=rid(),loja=$('#aLoja').value,arqs=[];
+  try{for(let i=0;i<files.length;i++){msg.textContent=`Preparando ${i+1} de ${files.length}…`;const r=await reduzir(files[i]);const path=`${loja}/${id}/${i+1}.${r.ext}`;
+      msg.textContent=`Enviando ${i+1} de ${files.length} (${MB(r.blob.size)})…`;const{error}=await sb.storage.from('atas').upload(path,r.blob,{contentType:r.tipo});if(error)throw new Error(error.message);
+      arqs.push({path,nome:files[i].name,tipo:r.tipo,tamanho:r.blob.size})}
+    await save('atas',id,{loja,data:$('#aData').value,titulo:$('#aTit').value.trim(),participantes:$('#aPart').value.trim(),resumo:$('#aRes').value.trim(),arquivos:arqs,enviadoPor:perfil?perfil.nome:''});
+    sujos.clear();render();aviso('Ata enviada.')}
+  catch(e){if(arqs.length)await sb.storage.from('atas').remove(arqs.map(a=>a.path));msg.textContent='Não foi possível enviar: '+(e.message||e);bt.disabled=false}}
+
 /* ---------- render ---------- */
 function render(){header();const m=$('#main');
   if(!papel){m.innerHTML=telaLogin(loginMsg);return}
   let banner='';
   if(route==='senha'){m.innerHTML=telaMinhaSenha();return}
   if(route==='acessos'&&!ehNey())route='mes';
-  const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos}[route]||telaMes;
+  const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos,atas:telaAtas}[route]||telaMes;
   m.innerHTML=banner+t();dados()}
 let loginMsg='';
-function dados(){if(route==='mes')pintaMes();if(route==='metas')telaImport();if(route==='conversas')listaConversas();if(route==='treinamentos')listaTreinos()}
+function dados(){if(route==='atas')listaAtas();if(route==='mes')pintaMes();if(route==='metas')telaImport();if(route==='conversas')listaConversas();if(route==='treinamentos')listaTreinos()}
 function editando(){const a=document.activeElement;return a&&$('#main').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)}
-function mudou(){ if(!papel)return; if(editando()||route==='conversas'&&$('#fConv')&&formSujo('#fConv')||route==='treinamentos'&&formSujo('#fTrein')||imp&&route==='metas'){pend=true;dados();return}render()}
+function mudou(){ if(!papel)return; if(editando()||route==='conversas'&&$('#fConv')&&formSujo('#fConv')||route==='treinamentos'&&formSujo('#fTrein')||route==='atas'&&formSujo('#fAta')||imp&&route==='metas'){pend=true;dados();return}render()}
 const sujos=new Set();function formSujo(s){return sujos.has(s)}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!editando()&&!sujos.size&&!imp){pend=false;render()}},50));
 
@@ -358,7 +396,7 @@ $('#fMes').onchange=e=>{mes=+e.target.value;render()};$('#fAno').onchange=e=>{an
 $('#fLoja').onchange=e=>{fLoja=e.target.value;render()};$('#verComo').onchange=e=>{verComo=e.target.value;fLoja='';render()};
 window.addEventListener('hashchange',()=>{route=location.hash.slice(1)||'mes';sujos.clear();editConv=editTrein=null;confirmDel=null;render();scrollTo(0,0)});
 const M=$('#main');
-M.addEventListener('input',e=>{const f=e.target.closest('form');if(f&&(f.id==='fConv'||f.id==='fTrein'))sujos.add('#'+f.id)});
+M.addEventListener('input',e=>{const f=e.target.closest('form');if(f&&(f.id==='fConv'||f.id==='fTrein'||f.id==='fAta'))sujos.add('#'+f.id)});
 M.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='flV'||t.id==='flS')return listaConversas();
   if(t.dataset.imp!=null){imp.linhas[+t.dataset.imp].liga=t.value;return}
@@ -380,6 +418,8 @@ M.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!
   if(a==='colar'){const tx=$('#colar').value.split(/\n/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);return abreImport(parseMetas(tx,!/VENDEDOR/i.test(tx.join(' '))))}
   if(a==='editConv'){editConv=id;sujos.clear();render();return scrollTo(0,0)}if(a==='cancConv'){editConv=null;sujos.clear();return render()}
   if(a==='editTrein'){editTrein=id;sujos.clear();render();return scrollTo(0,0)}if(a==='cancTrein'){editTrein=null;sujos.clear();return render()}
+  if(a==='abrirArq'){const f=(S.atas[id].arquivos||[])[+b.dataset.i];const w=window.open('','_blank');const{data,error}=await sb.storage.from('atas').createSignedUrl(f.path,600);if(error||!data){w&&w.close();aviso('Não foi possível abrir o arquivo.');return}if(w)w.location=data.signedUrl;else location.href=data.signedUrl;return}
+  if(a==='delAta'){confirmDel=null;const at=S.atas[id];if(at&&at.arquivos&&at.arquivos.length)await sb.storage.from('atas').remove(at.arquivos.map(f=>f.path));await del('atas',id);return render()}
   if(a==='askDel'){confirmDel=id;return route==='acessos'?render():dados()}
   if(a==='delConv'){confirmDel=null;await del('conv',id);return render()}if(a==='delTrein'){confirmDel=null;await del('trein',id);return render()}
   if(a==='copiar'){try{await navigator.clipboard.writeText(textoRel());b.textContent='Copiado'}catch(_){b.textContent='Não foi possível copiar'}return}
@@ -394,6 +434,7 @@ M.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,v=s=>$
     else{const ids=[...document.querySelectorAll('#tVends input:checked')].map(i=>i.value);if(!ids.length){aviso('Marque quem participou.');return}for(const vid of ids)await save('trein',rid(),{...base,vendedorId:vid,loja:S.vend[vid].loja})}
     editTrein=null;sujos.clear();return render()}
   if(f.id==='fNovo'){const n=v('#nNome');if(!n)return;await save('vend',rid(),{nome:n,loja:$('#nLoja').value,situacao:'Ativo',nomeRelatorio:v('#nRel'),admissao:'',obs:''});return render()}
+  if(f.id==='fAta'){return enviarAta()}
   if(f.id==='fUser'){const p=v('#uPapel');const r=await fn({acao:'criar',nome:v('#uNome'),usuario:v('#uUser'),senha:v('#uSenha'),papel:p,loja:p==='admin'?null:$('#uLoja').value});if(r){await carregaUsuarios();render();aviso('Usuário '+r.usuario+' criado.')}return}
   if(f.id==='fMinha'){if(v('#mS1')!==v('#mS2')){aviso('As senhas não são iguais.');return}const{error}=await sb.auth.updateUser({password:v('#mS1')});if(error){aviso('Não foi possível trocar: '+error.message);return}location.hash='#mes';aviso('Senha trocada.');return}
   if(f.id==='fLogin'){const u=v('#lUser').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s/g,'');$('#lMsg').textContent='Entrando…';const{error}=await sb.auth.signInWithPassword({email:u+DOM,password:$('#lSenha').value});if(error){loginMsg=/invalid/i.test(error.message)?'Usuário ou senha incorretos.':error.message;$('#lMsg').textContent=loginMsg;return}loginMsg='';return entrar()}

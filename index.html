@@ -38,7 +38,7 @@ input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
 input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px;width:100%}
 textarea{min-height:70px;resize:vertical}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--brick);outline-offset:1px}
-button{min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+button{min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--brick);background:var(--brick);color:#fff;font-weight:600;cursor:pointer}
 button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 button.red{background:var(--brick);border-color:var(--brick);color:#fff}
 button.sm{min-height:34px;padding:4px 10px;font-size:14px}
@@ -176,7 +176,7 @@ function header(){
 
 /* ---------- telas ---------- */
 function telaMes(){
-  const k=ym(ano,mes),vs=vendVis();let html='';
+  const k=ym(ano,mes),vs=vendVis(1).filter(v=>v.situacao!=='Inativo'||(v.inativoDesde&&k<v.inativoDesde));let html='';
   if(!vs.length)return `<div class="panel"><h2>${ymNome(k)}</h2><p>Nenhum vendedor cadastrado nesta loja. Cadastre na aba <a href="#equipe">Equipe</a>.</p></div>`;
   html+=`<div class="kpis" id="kpis"></div><div class="panel"><h2>Acompanhamento de ${ymNome(k)}</h2><p class="note">Digite as vendas, atendimentos e vendas fechadas. A meta vem da importação do PDF. Salva sozinho.</p><div class="scroll"><table class="stack"><thead><tr><th>Vendedor</th><th class="n">Meta</th><th class="n">Vendas (R$)</th><th>% da meta</th><th>Resultado</th><th class="n">Atendimentos</th><th class="n">Vendas fechadas</th><th class="n">Conversão</th><th class="n">Ticket médio</th><th>Avaliação</th><th></th></tr></thead><tbody>`;
   let lj=null;const varias=lojasVis().length>1;
@@ -330,9 +330,9 @@ function textoRel(){const rows=resumoAno(),lv=lojasVis();let t=`RESUMO ANUAL ${a
   t+=`\nMÊS A MÊS\n`;porMes(lv).filter(m=>m.tm||m.tv).forEach(m=>{t+=`${m.nm}: meta ${R(m.tm)}, vendas ${R(m.tv)}, ${P(m.pct)}, bateram ${m.bat}\n`});
   t+=`\nTREINAMENTOS\n`;treinVis().forEach(x=>{const e=efeito(x);t+=`${dBR(x.data)} ${S.vend[x.vendedorId].nome} — ${x.tema}: ${e.txt} (% meta ${PP(e.dm)}, conversão ${PP(e.dc)})\n`});return t}
 
-function telaEquipe(){const vs=vendVis(1);const lojas=ehNey()?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
-  return`<div class="panel"><h2>Equipe</h2><p class="note">"Nome no PDF de metas" é como o nome aparece no PDF; é por ele que a meta entra sozinha. A importação preenche isso quando você liga a linha ao vendedor.</p><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Loja</th><th>Situação</th><th>Nome no PDF de metas</th><th>Admissão</th><th>Observação</th></tr></thead><tbody>`+
-  vs.map(v=>`<tr data-eq="${esc(v.id)}"><td><input data-e="nome" value="${esc(v.nome)}"></td><td><select data-e="loja" ${ehNey()?'':'disabled'}>${geral().lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===v.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></td><td><select data-e="situacao">${opts(['Ativo','Período inicial','Férias / afastado','Inativo'],v.situacao)}</select></td><td><input data-e="nomeRelatorio" value="${esc(v.nomeRelatorio||'')}"></td><td><input type="date" data-e="admissao" value="${esc(v.admissao||'')}"></td><td><input data-e="obs" value="${esc(v.obs||'')}"></td></tr>`).join('')+
+function telaEquipe(){const vs=vendVis(1).sort((a,b)=>(a.situacao==='Inativo')-(b.situacao==='Inativo'));const lojas=ehNey()?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
+  return`<div class="panel"><h2>Equipe</h2><p class="note">Quando um vendedor sai da loja, use <b>Inativar</b>: ele some do acompanhamento a partir do mês atual, mas metas, vendas, conversas e treinamentos dele continuam guardados e aparecem nos relatórios e nos meses anteriores.</p><p class="note">"Nome no PDF de metas" é como o nome aparece no PDF; é por ele que a meta entra sozinha. A importação preenche isso quando você liga a linha ao vendedor.</p><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Loja</th><th>Situação</th><th>Nome no PDF de metas</th><th>Admissão</th><th>Observação</th><th></th></tr></thead><tbody>`+
+  vs.map(v=>`<tr data-eq="${esc(v.id)}" ${v.situacao==='Inativo'?'style="opacity:.6"':''}><td><input data-e="nome" value="${esc(v.nome)}"></td><td><select data-e="loja" ${ehNey()?'':'disabled'}>${geral().lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===v.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></td><td><select data-e="situacao">${opts(['Ativo','Período inicial','Férias / afastado','Inativo'],v.situacao)}</select></td><td><input data-e="nomeRelatorio" value="${esc(v.nomeRelatorio||'')}"></td><td><input type="date" data-e="admissao" value="${esc(v.admissao||'')}"></td><td><input data-e="obs" value="${esc(v.obs||'')}"></td><td>${v.situacao==='Inativo'?`<button class="ghost sm" data-act="reativar" data-id="${esc(v.id)}">Reativar</button>`:`<button class="ghost sm" data-act="inativar" data-id="${esc(v.id)}">Inativar</button>`}</td></tr>`).join('')+
   `</tbody></table></div><form id="fNovo" class="grid f" style="margin-top:16px"><label>Novo vendedor<input id="nNome" required placeholder="Nome"></label><label>Loja<select id="nLoja">${lojas.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select></label><label>Nome no PDF (opcional)<input id="nRel"></label><label>&nbsp;<button>Adicionar</button></label></form></div>`}
 
 function telaAcessos(){const g=geral();
@@ -429,11 +429,12 @@ M.addEventListener('change',async e=>{const t=e.target;
     await save('acomp',id,a);return pintaMes()}
   if(t.dataset.ml){const k=ym(ano,mes),n=num(t.value);const id=t.dataset.ml+'_'+k;if(n>0)await save('mloja',id,{loja:t.dataset.ml,ym:k,meta:n,importadoEm:''});else await del('mloja',id);return}
   if(t.dataset.u&&t.dataset.u!=='senha'){const tr=t.closest('tr'),u=S.usuarios.find(x=>x.user_id===tr.dataset.uid);if(!u)return;u[t.dataset.u]=t.value||null;if(u.papel==='gerente'&&!u.loja){aviso('Escolha a filial do gerente.');return}const r=await fn({acao:'alterar',user_id:u.user_id,nome:u.nome,papel:u.papel,loja:u.loja});if(r)aviso('Usuário atualizado.');return}
-  if(t.dataset.e){const id=t.closest('tr').dataset.eq,v=S.vend[id];return save('vend',id,{...v,[t.dataset.e]:t.value})}
+  if(t.dataset.e){const id=t.closest('tr').dataset.eq,v=S.vend[id],n={...v,[t.dataset.e]:t.value};if(t.dataset.e==='situacao'){if(t.value==='Inativo'&&!v.inativoDesde)n.inativoDesde=ym(now.getFullYear(),now.getMonth()+1);if(t.value!=='Inativo')delete n.inativoDesde;await save('vend',id,n);return render()}return save('vend',id,n)}
   if(t.dataset.loja){const g=structuredClone(geral());g.lojas.find(l=>l.id===t.dataset.loja).nome=t.value;return saveGeral(g).then(header)}
   if(t.id==='limMeta'||t.id==='limConv'){const g=structuredClone(geral());g[t.id]=num(t.value)??(t.id==='limMeta'?5:3);return saveGeral(g)}
 });
 M.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+  if(a==='inativar'||a==='reativar'){const v=S.vend[id];if(!v)return;const n={...v};if(a==='inativar'){n.situacao='Inativo';n.inativoDesde=ym(now.getFullYear(),now.getMonth()+1)}else{n.situacao='Ativo';delete n.inativoDesde}await save('vend',id,n);render();return aviso(a==='inativar'?v.nome+' foi inativado. O histórico continua nos relatórios; ele some do acompanhamento a partir deste mês.':v.nome+' voltou a ficar ativo.')}
   if(a==='obs')return $('#obs-'+CSS.escape(id)).classList.toggle('hidden');
   if(a==='gravar')return gravarImport();if(a==='cancImp'){imp=null;return render()}
   if(a==='colar'){const tx=$('#colar').value.split(/\n/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);return abreImport(parseMetas(tx,!/VENDEDOR/i.test(tx.join(' '))))}

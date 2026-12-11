@@ -162,7 +162,7 @@ const treinVis=()=>Object.values(S.trein).filter(c=>{const v=S.vend[c.vendedorId
 /* ---------- cabeçalho ---------- */
 const ROTAS=[['mes','Mês'],['metas','Importar metas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['reunioes','Reuniões'],['atas','Pesquisar atas'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários']];
 function header(){
-  $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[1]}</a>`).join('');
+  $('#nav').innerHTML=ROTAS.filter(r=>!['acessos','metas'].includes(r[0])||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[1]}</a>`).join('');
   const g=geral();
   $('#fMes').innerHTML=MES.map((m,i)=>`<option value="${i+1}" ${i+1===mes?'selected':''}>${m}</option>`).join('');
   const anos=[];for(let a=2025;a<=Math.max(2028,now.getFullYear()+1);a++)anos.push(a);
@@ -398,11 +398,10 @@ async function enviarReuniao(){const m=$('#aMsg'),bt=$('#aBtn'),files=[...$('#aA
   catch(e){m.textContent='Não foi possível enviar: '+(e.message||e);bt.disabled=false}}
 
 /* ---------- render ---------- */
-function render(){header();const m=$('#main');
+function render(){if(papel&&(route==='acessos'||route==='metas')&&!ehNey())route='mes';header();const m=$('#main');
   if(!papel){m.innerHTML=telaLogin(loginMsg);return}
   let banner='';
   if(route==='senha'){m.innerHTML=telaMinhaSenha();return}
-  if(route==='acessos'&&!ehNey())route='mes';
   const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos,atas:telaAtas,reunioes:telaReunioes}[route]||telaMes;
   m.innerHTML=banner+t();dados()}
 let loginMsg='';

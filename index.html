@@ -13,22 +13,25 @@
    PICTURE: a própria tabela do mês com as barras de % da meta.
    COLOUR and TYPE: pedra, preto, tijolo, painéis brancos; Schibsted Grotesk.
    LAYOUT: faixa preta com abas, faixa de números do mês, tabela grande. */
-:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#161412,#ece8e2);--panel:light-dark(#fff,#211e1b);--line:light-dark(#d4cfc7,#3a3531);--mute:light-dark(#6b645c,#a39b91);--brick:light-dark(#c8371e,#e8603f);--ok:light-dark(#1f6f43,#5cc08a);--soft:light-dark(#f4f2ee,#1c1917);--warn:light-dark(#9a6a00,#e0b24a)}
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#161412,#ece8e2);--panel:light-dark(#fff,#211e1b);--line:light-dark(#d4cfc7,#3a3531);--mute:light-dark(#6b645c,#a39b91);--brick:light-dark(#c41f17,#f0605a);--ok:light-dark(#1f6f43,#5cc08a);--soft:light-dark(#f4f2ee,#1c1917);--warn:light-dark(#9a6a00,#e0b24a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
 h1{font-size:clamp(26px,3.4vw,38px)}h2{font-size:22px;margin-bottom:12px}h3{font-size:17px}
-.top{background:#161412;color:#f3efe9;padding:18px max(4vw,16px) 0}
+.top{background:#da251c;color:#fff;padding:14px max(4vw,16px) 0}
+.brand{display:flex;align-items:center;gap:14px}.brand img{height:62px;width:auto;flex:none}
+.printhead{display:none}
 .top .row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
-.brand small{display:block;color:#b9b1a7;font-size:14px}
+.brand small{display:block;color:#ffe3e0;font-size:14px}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.ctl label{font-size:13px;color:#b9b1a7;display:flex;flex-direction:column;gap:2px}
-.top select{background:#2a2622;color:#f3efe9;border:1px solid #4a443e}
+.ctl label{font-size:13px;color:#ffe3e0;display:flex;flex-direction:column;gap:2px}
+.top select{background:#b51b14;color:#fff;border:1px solid #f08a84}
+.top .ghost{color:#fff;border-color:#f08a84}
 nav{display:flex;gap:2px;overflow-x:auto;margin-top:16px}
-nav a{flex:none;color:#d8d1c8;text-decoration:none;padding:12px 16px;border-radius:6px 6px 0 0;font-weight:500;min-height:44px}
+nav a{flex:none;color:#fff2f0;text-decoration:none;padding:12px 16px;border-radius:6px 6px 0 0;font-weight:500;min-height:44px}
 nav a.on{background:var(--bg);color:var(--ink)}
-nav a:focus-visible{outline:2px solid var(--brick)}
+nav a:focus-visible{outline:2px solid #ffca01}
 main{padding:22px max(4vw,16px) 60px;max-width:1400px;margin:0 auto}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:18px}
 input,select,textarea,button{font:inherit;font-size:16px;color:inherit}
@@ -73,24 +76,26 @@ tr.loja td{background:var(--soft);font-weight:700;border-bottom:2px solid var(--
 @media(min-width:1000px){.split{grid-template-columns:minmax(0,380px) minmax(0,1fr)}}
 .hidden{display:none!important}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.kpi{border-bottom:1px solid var(--line)}}
-@media print{.top,.noprint{display:none}}
+@media print{@page{margin:14mm}body{background:#fff;color:#000}.top,.noprint,nav,button,form.f,.banner,input[type=file]{display:none!important}input,select,textarea{border:0!important;background:none!important;padding:0!important;min-height:0!important;appearance:none}main{padding:0;max-width:none}.panel{border:0;padding:0;break-inside:auto}table{font-size:11px}
+.printhead{display:flex!important;align-items:center;gap:16px;border-bottom:3px solid #da251c;padding-bottom:10px;margin-bottom:16px}.printhead img{height:64px}.printhead b{font-size:20px;display:block}.printhead span{color:#444;font-size:13px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="top">
   <div class="row">
-    <div class="brand"><h1>Desempenho dos vendedores</h1><small id="quem">Carregando…</small></div>
+    <div class="brand"><img src="logo.png" alt="Constrular"><div><h1>Desempenho dos vendedores</h1><small id="quem">Carregando…</small></div></div>
     <div class="ctl">
       <label id="lbVer" class="hidden">Ver como<select id="verComo"></select></label>
       <label id="lbLoja">Loja<select id="fLoja"></select></label>
       <label>Mês<select id="fMes"></select></label>
       <label>Ano<select id="fAno"></select></label>
-      <div id="contaBox" class="hidden" style="display:flex;gap:6px;align-items:end"><button type="button" class="ghost sm" id="btSenha" style="color:#f3efe9;border-color:#4a443e">Minha senha</button><button type="button" class="ghost sm" id="btSair" style="color:#f3efe9;border-color:#4a443e">Sair</button></div>
+      <div id="contaBox" class="hidden" style="display:flex;gap:6px;align-items:end"><button type="button" class="ghost sm" id="btImprimir">Imprimir</button><button type="button" class="ghost sm" id="btSenha">Minha senha</button><button type="button" class="ghost sm" id="btSair">Sair</button></div>
     </div>
   </div>
   <nav id="nav"></nav>
 </header>
+<div class="printhead" id="printhead"></div>
 <main id="main"><p class="note">Carregando…</p></main>
 <script src="supabase.js"></script>
 <script>
@@ -486,6 +491,10 @@ async function entrar(){
   render()}
 async function atualizar(){if(!papel||document.hidden)return;try{await carregar();mudou()}catch(_){}}
 window.addEventListener('focus',atualizar);setInterval(atualizar,120000);
+function cabImpressao(){const r=(ROTAS.find(x=>x[0]===route)||ROTAS[0])[1];const ls=lojasVis().map(lojaNome).join(', ');const d=new Date();
+  $('#printhead').innerHTML=`<img src="logo.png" alt="Constrular"><div><b>Constrular · ${esc(r)}</b><span>${esc(ls||'')} · ${esc(MES[mes-1])} de ${ano} · impresso em ${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}${perfil?' por '+esc(perfil.nome):''}</span></div>`}
+addEventListener('beforeprint',cabImpressao);
+$('#btImprimir').onclick=()=>{cabImpressao();print()};
 $('#btSair').onclick=async()=>{await sb.auth.signOut();papel=null;perfil=null;for(const k of Object.keys(COLS))S[k]={};S.usuarios=[];render()};
 $('#btSenha').onclick=()=>{location.hash='#senha'};
 route=location.hash.slice(1)||'mes';header();

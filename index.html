@@ -268,7 +268,7 @@ function telaImportV(a){const lojas=ehNey()?geral().lojas:geral().lojas.filter(l
   ${impV.lojaPdf&&impV.lojaPdf!==impV.loja?`<p class="banner">Este relatório é da <b>Loja ${esc(impV.lojaPdf)}</b> e a loja escolhida é ${esc(lojaNome(impV.loja))}. Para não misturar as lojas, só dá para gravar na loja do relatório.</p>`:''}
   <p class="note">${d1===1?`Estas vendas viram o total de ${esc(ymNome(k))} até o dia ${d2}${d2>=diasMes(k)?' (mês fechado)':''}.`:`O período não começa no dia 1: as vendas ficam guardadas como vendas de ${d1} a ${d2} (aparecem na semana correspondente) e não mudam o total do mês.`} Quem não é vendedor (gerente, caixa etc.) já vem como "Não importar".</p>
   <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Código</th><th>Nome no relatório</th><th class="n">Venda líquida</th><th>Ligar ao vendedor</th></tr></thead><tbody>
-  ${impV.linhas.map((l,i)=>`<tr><td>${esc(l.cod)}</td><td><b>${esc(l.nome)}</b></td><td class="n">${R(l.vendas)}</td><td><select data-impv="${i}">${vsL.map(v=>`<option value="${esc(v.id)}" ${l.liga===v.id?'selected':''}>${esc(v.nome)}${v.situacao==='Inativo'?' (inativo)':''}</option>`).join('')}<option value="__novo" ${l.liga==='__novo'?'selected':''}>+ Cadastrar como novo vendedor</option><option value="__ign" ${l.liga==='__ign'?'selected':''}>Não importar esta linha</option></select></td></tr>`).join('')}
+  ${impV.linhas.map((l,i)=>`<tr><td>${esc(l.lj?l.lj+' / ':'')}${esc(l.cod)}</td><td><b>${esc(l.nome)}</b></td><td class="n">${R(l.vendas)}</td><td><select data-impv="${i}">${vsL.map(v=>`<option value="${esc(v.id)}" ${l.liga===v.id?'selected':''}>${esc(v.nome)}${v.situacao==='Inativo'?' (inativo)':''}</option>`).join('')}<option value="__novo" ${l.liga==='__novo'?'selected':''}>+ Cadastrar como novo vendedor</option><option value="__ign" ${l.liga==='__ign'?'selected':''}>Não importar esta linha</option></select></td></tr>`).join('')}
   </tbody></table></div>
   <p class="note">Total que será gravado: ${R(impV.linhas.filter(l=>l.liga!=='__ign').reduce((s,l)=>s+l.vendas,0))} (relatório inteiro: ${R(impV.linhas.reduce((s,l)=>s+l.vendas,0))}).</p>
   <div class="acts"><button data-act="gravarV" ${impV.lojaPdf&&impV.lojaPdf!==impV.loja?'disabled':''}>Gravar vendas</button><button class="ghost" data-act="cancImpV">Cancelar</button></div></div>`}
@@ -276,8 +276,8 @@ function parseVendas(lines){const txt=lines.join('\n'),out={loja:null,de:null,at
   const lj=txt.match(/Loja:\s*0?(\d+)/i)||txt.match(/COMISS\S*\s+LOJA\s*0?(\d+)/i);if(lj)out.loja=lj[1];
   const liq=/Venda\s*Liquida/i.test(txt.replace(/_/g,' '));
   const pe=txt.match(/Per[ií]odo:\s*(\d{2})\/(\d{2})\/(\d{4})\s*a\s*(\d{2})\/(\d{2})\/(\d{4})/i);if(pe){out.de=pe[3]+'-'+pe[2]+'-'+pe[1];out.ate=pe[6]+'-'+pe[5]+'-'+pe[4]}
-  for(const l of lines){const m=l.match(/^0?(\d+)\s*\/\s*(\d+)\s+(.+?)\s+(-?[\d\.]+,\d{2})(?:\s+(-?[\d\.]+,\d{2})\s+(-?[\d\.]+,\d{2}))?(?:\s|$)/);if(!m)continue;if(out.loja&&m[1]!==out.loja)continue;
-    const v=liq?m[6]:m[4];if(v==null)continue;out.linhas.push({cod:m[2],nome:m[3].trim(),vendas:num(v)})}
+  for(const l of lines){const m=l.match(/^0?(\d+)\s*\/\s*(\d+)\s+(.+?)\s+(-?[\d\.]+,\d{2})(?:\s+(-?[\d\.]+,\d{2})\s+(-?[\d\.]+,\d{2}))?(?:\s|$)/);if(!m)continue;
+    const v=liq?m[6]:m[4];if(v==null)continue;out.linhas.push({lj:m[1],cod:m[2],nome:m[3].trim(),vendas:num(v)})}
   return out}
 function linhasDe(items){const rows=[];for(const it of items){if(!it.str.trim())continue;let r=rows.find(r=>Math.abs(r.y-it.y)<3);if(!r){r={y:it.y,its:[]};rows.push(r)}r.its.push(it)}rows.sort((a,b)=>b.y-a.y);return rows.map(r=>r.its.sort((a,b)=>a.x-b.x).map(i=>i.str.trim()).join(' ').replace(/\s+/g,' '))}
 function parseMetas(lines,soTabela){const txt=lines.join('\n'),out={loja:null,ano:null,mes:null,total:null,linhas:[]};

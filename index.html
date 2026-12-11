@@ -150,6 +150,7 @@ function semanasDe(v,k){let m=metaDe(v,k);if(!m||!(m.meta>0||(m.semanas&&m.seman
     if(ex!=null){real=ex;ate=w.ate}else{const base=w.de===1?0:pc[w.de-1];if(base!=null){const d=ds.filter(d=>d>=w.de&&d<=w.ate).pop();if(d){real=pc[d]-base;ate=d}}}
     return{n:i+1,de:w.de,ate:w.ate,meta:w.meta,real,ateDia:ate,pct:w.meta>0&&real!=null?real/w.meta:null}})}
 function somaInd(lj,k){return Object.values(S.metas).filter(m=>m.loja===lj&&m.ym===k).reduce((s,m)=>s+(m.meta||0),0)}
+function outrasLoja(lj,k){const x=S.mloja[lj+'_'+k];return x&&x.outras?x.outras:0}
 function metaLoja(lj,k){const x=S.mloja[lj+'_'+k];return x&&x.meta>0?x.meta:somaInd(lj,k)}
 function linha(v,k){const a=S.acomp[v.id+'_'+k]||{};const m=metaDe(v,k);const meta=m?m.meta:null;const vendas=a.vendas??null,at=a.atend??null,fe=a.fech??null;
   const pct=meta>0&&vendas!=null?vendas/meta:null;const res=!(meta>0)?'Sem meta':vendas==null?'Aguardando':vendas>=meta?'BATEU':'NÃO BATEU';
@@ -218,8 +219,9 @@ function pintaMes(){
     if(l.meta>0){tm+=l.meta;cm++;if(l.vendas!=null){tv+=l.vendas}if(l.res==='BATEU')bat++}if(l.at>0&&l.fe!=null){at+=l.at;fe+=l.fe}}
   const atr=convVis().filter(c=>situacao(c)==='ATRASADO').length;
   tv=0;for(const v of vendVis(1)){const l=linha(v,k);if(l.vendas!=null)tv+=l.vendas}
+  const ou=lojasVis().reduce((s,lj)=>s+outrasLoja(lj,k),0);tv+=ou;
   const ml=lojasVis().reduce((s,lj)=>s+metaLoja(lj,k),0);
-  const kp=$('#kpis');if(kp)kp.innerHTML=[[R(ml),(lojasVis().length>1?'Meta das lojas':'Meta da loja')+'<br><small>individuais: '+R(tm)+'</small>'],[R(tv),'Vendido até agora'],[P(ml>0?tv/ml:null),'% da meta da loja'],[bat+' de '+cm,'Vendedores que bateram'],[P(at>0?fe/at:null),'Conversão'],[`<a href="#conversas" style="color:${atr?'var(--brick)':'inherit'}">${atr}</a>`,'Combinados atrasados']].map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+  const kp=$('#kpis');if(kp)kp.innerHTML=[[R(ml),(lojasVis().length>1?'Meta das lojas':'Meta da loja')+'<br><small>individuais: '+R(tm)+'</small>'],[R(tv),'Vendido até agora'+(ou?'<br><small>inclui '+R(ou)+' de gerentes e outros</small>':'')],[P(ml>0?tv/ml:null),'% da meta da loja'],[bat+' de '+cm,'Vendedores que bateram'],[P(at>0?fe/at:null),'Conversão'],[`<a href="#conversas" style="color:${atr?'var(--brick)':'inherit'}">${atr}</a>`,'Combinados atrasados']].map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 }
 
 function telaMetas(){
@@ -270,7 +272,7 @@ function telaImportV(a){const lojas=ehNey()?geral().lojas:geral().lojas.filter(l
   <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Código</th><th>Nome no relatório</th><th class="n">Venda líquida</th>${impV.temQtd?'<th class="n">Nº de vendas</th>':''}<th>Ligar ao vendedor</th></tr></thead><tbody>
   ${impV.linhas.map((l,i)=>`<tr><td>${esc(l.cod)}</td><td><b>${esc(l.nome)}</b></td><td class="n">${R(l.vendas)}</td>${impV.temQtd?`<td class="n">${l.qtd??'—'}</td>`:''}<td><select data-impv="${i}">${vsL.map(v=>`<option value="${esc(v.id)}" ${l.liga===v.id?'selected':''}>${esc(v.nome)}${v.situacao==='Inativo'?' (inativo)':''}</option>`).join('')}<option value="__novo" ${l.liga==='__novo'?'selected':''}>+ Cadastrar como novo vendedor</option><option value="__ign" ${l.liga==='__ign'?'selected':''}>Não importar esta linha</option></select></td></tr>`).join('')}
   </tbody></table></div>
-  <p class="note">Total que será gravado: ${R(impV.linhas.filter(l=>l.liga!=='__ign').reduce((s,l)=>s+l.vendas,0))} (relatório inteiro: ${R(impV.linhas.reduce((s,l)=>s+l.vendas,0))}).</p>
+  <p class="note">Vendedores: ${R(impV.linhas.filter(l=>l.liga!=='__ign').reduce((s,l)=>s+l.vendas,0))}. Linhas marcadas "Não importar" (gerentes e outros, positivos e negativos): ${R(impV.linhas.filter(l=>l.liga==='__ign').reduce((s,l)=>s+l.vendas,0))}, que não vão para nenhum vendedor mas <b>entram no total da loja</b>. Total da loja: <b>${R(impV.linhas.reduce((s,l)=>s+l.vendas,0))}</b>.</p>
   <div class="acts"><button data-act="gravarV" ${impV.lojaPdf&&impV.lojaPdf!==impV.loja?'disabled':''}>Gravar vendas</button><button class="ghost" data-act="cancImpV">Cancelar</button></div></div>`}
 function parseVendas(lines){const txt=lines.join('\n'),out={loja:null,de:null,ate:null,linhas:[]};
   const lj=txt.match(/Loja:\s*0?(\d+)/i)||txt.match(/COMISS\S*\s+LOJA\s*0?(\d+)/i);if(lj)out.loja=lj[1];
@@ -327,7 +329,10 @@ async function gravarVendas(){if(impV.lojaPdf&&impV.lojaPdf!==impV.loja)return;c
       if(l.qtd!=null)a.qtdParciais={...(a.qtdParciais||{}),[d2]:l.qtd}}
     else{a.vendasPer={...(a.vendasPer||{}),[d1+'-'+d2]:l.vendas};if(l.qtd!=null)a.qtdPer={...(a.qtdPer||{}),[d1+'-'+d2]:l.qtd}}
     await save('acomp',id,a);n++;tot+=l.vendas}
-  const[aa,mm]=k.split('-').map(Number);ano=aa;mes=mm;impV=null;render();aviso(`Vendas gravadas para ${n} vendedores (${R(tot)}), de ${d1} a ${d2} de ${ymNome(k)}. Veja na aba Mês.`)}
+  const ou=impV.linhas.filter(l=>l.liga==='__ign').reduce((s,l)=>s+(l.vendas||0),0),mid=impV.loja+'_'+k,mo={...(S.mloja[mid]||{loja:impV.loja,ym:k})};
+  if(d1===1){mo.outrasParciais={...(mo.outrasParciais||{}),[d2]:ou};if(d2>=Math.max(...Object.keys(mo.outrasParciais).map(Number)))mo.outras=ou}else mo.outrasPer={...(mo.outrasPer||{}),[d1+'-'+d2]:ou};
+  await save('mloja',mid,mo);
+  const[aa,mm]=k.split('-').map(Number);ano=aa;mes=mm;impV=null;render();aviso(`Vendas gravadas para ${n} vendedores (${R(tot)})${ou?' + '+R(ou)+' de gerentes e outros no total da loja':''}, de ${d1} a ${d2} de ${ymNome(k)}. Veja na aba Mês.`)}
 function abreImport(r){const msg=$('#impMsg');if(!r.linhas.length){msg.textContent='Não encontrei a tabela de metas (Vendedor · Part. % · Meta). Confira o arquivo ou cole o texto.';imp=null;telaImport();return}
   const vis=ehNey()?geral().lojas.map(l=>l.id):lojasVis();let loja=r.loja&&vis.includes(r.loja)?r.loja:vis[0];
   impV=null;imp={loja,lojaPdf:r.loja,ano:r.ano||ano,mes:r.mes||mes,total:r.total,linhas:r.linhas,semanas:r.semanas||[]};msg.textContent=`Encontrei ${r.linhas.length} vendedores${r.loja?' da Loja '+r.loja:''}${r.mes?' em '+MES[r.mes-1]+'/'+r.ano:''}.`;telaImport()}
@@ -337,7 +342,7 @@ async function gravarImport(){if(imp.lojaPdf&&imp.lojaPdf!==imp.loja)return;cons
     else{const v=S.vend[vid];if(v&&norm(v.nomeRelatorio)!==norm(l.nome))await save('vend',vid,{...v,nomeRelatorio:l.nome})}
     const sw=imp.semanas.map((w,j)=>({de:w.de,ate:j===imp.semanas.length-1?diasMes(k):Math.min(w.ate,diasMes(k)),meta:l.sem[j]??0}));
     await save('metas',imp.loja+'_'+k+'_'+vid,{loja:imp.loja,ym:k,nomeRel:l.nome,part:l.part,meta:l.meta,vendedorId:vid,importadoEm:hoje(),semanas:sw});n++}
-  if(imp.total>0)await save('mloja',imp.loja+'_'+k,{loja:imp.loja,ym:k,meta:imp.total,importadoEm:hoje()});
+  if(imp.total>0)await save('mloja',imp.loja+'_'+k,{...(S.mloja[imp.loja+'_'+k]||{}),loja:imp.loja,ym:k,meta:imp.total,importadoEm:hoje()});
   // remove metas antigas do mesmo mês/loja que não vieram agora
   const ok=new Set(Object.values(S.metas).filter(m=>m.importadoEm&&m.loja===imp.loja&&m.ym===k).map(m=>m.id));
   for(const l of imp.linhas)if(l.liga!=='__ign')ok.delete(imp.loja+'_'+k+'_'+(l.ligaFinal||l.liga));
@@ -388,7 +393,7 @@ function resumoAno(){const ks=MES.map((_,i)=>ym(ano,i+1));const rows=vendVis(1).
   const cv=Object.values(S.conv).filter(c=>c.vendedorId===v.id&&(c.data||'').startsWith(ano));
   return{v,vs,ms,mt,ating:ms>0?vsM/ms:null,cm,bat,at,fe,conv:at>0?fe/at:null,ticket:fe>0?vs/fe:null,media:mv?vs/mv:null,nconv:cv.length,abertos:Object.values(S.conv).filter(c=>c.vendedorId===v.id&&!['Concluído','Cancelado'].includes(c.status)).length,atras:Object.values(S.conv).filter(c=>c.vendedorId===v.id&&situacao(c)==='ATRASADO').length,ntr:Object.values(S.trein).filter(t=>t.vendedorId===v.id&&(t.data||'').startsWith(ano)).length}});
   const ord=rows.filter(r=>r.ating!=null).sort((a,b)=>b.ating-a.ating);rows.forEach(r=>r.rank=r.ating==null?null:ord.indexOf(r)+1);rows.sort((a,b)=>(a.rank??99)-(b.rank??99));return rows}
-function porMes(lojas){return MES.map((nm,i)=>{const k=ym(ano,i+1);let tm=lojas.reduce((s,lj)=>s+metaLoja(lj,k),0),tv=0,bat=0,at=0,fe=0;for(const v of Object.values(S.vend).filter(v=>lojas.includes(v.loja))){const l=linha(v,k);if(l.vendas!=null)tv+=l.vendas;if(l.meta>0){if(l.res==='BATEU')bat++}if(l.at>0){at+=l.at;fe+=l.fe||0}}return{nm,tm,tv,pct:tm>0&&tv>0?tv/tm:null,bat,at,conv:at>0?fe/at:null}})}
+function porMes(lojas){return MES.map((nm,i)=>{const k=ym(ano,i+1);let tm=lojas.reduce((s,lj)=>s+metaLoja(lj,k),0),tv=0,bat=0,at=0,fe=0;for(const v of Object.values(S.vend).filter(v=>lojas.includes(v.loja))){const l=linha(v,k);if(l.vendas!=null)tv+=l.vendas;if(l.meta>0){if(l.res==='BATEU')bat++}if(l.at>0){at+=l.at;fe+=l.fe||0}}tv+=lojas.reduce((s,lj)=>s+outrasLoja(lj,k),0);return{nm,tm,tv,pct:tm>0&&tv>0?tv/tm:null,bat,at,conv:at>0?fe/at:null}})}
 function telaRel(){const rows=resumoAno(),lv=lojasVis();
   let h=`<div class="panel"><div class="hd" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center"><h2 style="margin:0">Resumo anual ${ano}${lv.length===1?' · '+esc(lojaNome(lv[0])):''}</h2><button class="ghost sm noprint" data-act="copiar">Copiar relatório em texto</button></div>
   <p class="note">Ranking pelo atingimento anual (vendas ÷ metas, só meses com meta e venda lançada).</p><div class="scroll"><table class="stack"><thead><tr><th class="n">#</th><th>Vendedor</th>${lv.length>1?'<th>Loja</th>':''}<th class="n">Vendas</th><th class="n">Metas</th><th class="n">Atingimento</th><th class="n">Bateu</th><th class="n">Atendim.</th><th class="n">Conversão</th><th class="n">Ticket</th><th class="n">Média/mês</th><th class="n">Conversas</th><th class="n">Em aberto</th><th class="n">Atrasados</th><th class="n">Treinos</th></tr></thead><tbody>`+
@@ -501,7 +506,7 @@ M.addEventListener('change',async e=>{const t=e.target;
   if(t.dataset.f){const vid=t.dataset.vid||t.closest('tr[data-vid]')?.dataset.vid;const v=S.vend[vid];if(!v)return;const k=ym(ano,mes),id=vid+'_'+k;const a={...(S.acomp[id]||{vendedorId:vid,loja:v.loja,ym:k})};
     const f=t.dataset.f;if(['vendas','atend','fech'].includes(f)){const n=num(t.value);if(t.value.trim()&&n==null){t.style.borderColor='var(--brick)';return}t.style.borderColor='';a[f]=n}else a[f]=t.value;a.loja=v.loja;
     await save('acomp',id,a);return pintaMes()}
-  if(t.dataset.ml){const k=ym(ano,mes),n=num(t.value);const id=t.dataset.ml+'_'+k;if(n>0)await save('mloja',id,{loja:t.dataset.ml,ym:k,meta:n,importadoEm:''});else await del('mloja',id);return}
+  if(t.dataset.ml){const k=ym(ano,mes),n=num(t.value);const id=t.dataset.ml+'_'+k;const o=S.mloja[id]||{};if(n>0)await save('mloja',id,{...o,loja:t.dataset.ml,ym:k,meta:n,importadoEm:''});else if(o.outras!=null){const c={...o};delete c.meta;await save('mloja',id,c)}else await del('mloja',id);return}
   if(t.dataset.u&&t.dataset.u!=='senha'){const tr=t.closest('tr'),u=S.usuarios.find(x=>x.user_id===tr.dataset.uid);if(!u)return;u[t.dataset.u]=t.value||null;if(u.papel==='gerente'&&!u.loja){aviso('Escolha a filial do gerente.');return}const r=await fn({acao:'alterar',user_id:u.user_id,nome:u.nome,papel:u.papel,loja:u.loja});if(r)aviso('Usuário atualizado.');return}
   if(t.dataset.e){const id=t.closest('tr').dataset.eq,v=S.vend[id],n={...v,[t.dataset.e]:t.value};if(t.dataset.e==='situacao'){if(t.value==='Inativo'&&!v.inativoDesde)n.inativoDesde=ym(now.getFullYear(),now.getMonth()+1);if(t.value!=='Inativo')delete n.inativoDesde;await save('vend',id,n);return render()}return save('vend',id,n)}
   if(t.dataset.loja){const g=structuredClone(geral());g.lojas.find(l=>l.id===t.dataset.loja).nome=t.value;return saveGeral(g).then(header)}

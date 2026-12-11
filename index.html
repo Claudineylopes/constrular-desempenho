@@ -230,7 +230,7 @@ function telaMetas(){
   <details style="margin-top:12px"><summary>O PDF não abre? Cole o texto da tabela</summary><textarea id="colar" placeholder="JAQUELINE 9,20 R$ 160.000,00"></textarea><button class="ghost sm" data-act="colar" style="margin-top:6px">Ler texto colado</button></details>
   <p id="impMsg" class="note"></p></div>`:''}
   <div class="panel"><h2>Importar o relatório de vendas</h2>
-  <p class="note">O relatório "Comissão de vendedores" do sistema da loja, em PDF. Conta a coluna <b>Vendas</b>. Para o mês todo ou até hoje, tire do dia 1 até a data desejada. Para separar as semanas, importe no fim de cada semana.</p>
+  <p class="note">O relatório de comissão do sistema da loja, em PDF ("Comissão loja por faixas" ou "Comissão de vendedores"). Conta a <b>venda líquida</b>, já descontadas as devoluções. Para o mês todo ou até hoje, tire do dia 1 até a data desejada. Para separar as semanas, importe no fim de cada semana.</p>
   <div class="drop" id="dropV"><p><b>Arraste o PDF de vendas aqui</b> ou</p><input type="file" id="pdfV" accept="application/pdf,.pdf"></div>
   <p id="impMsgV" class="note"></p></div></div><div id="impArea"></div>`;
   // metas já gravadas
@@ -267,16 +267,17 @@ function telaImportV(a){const lojas=ehNey()?geral().lojas:geral().lojas.filter(l
   <div class="grid f"><label>Loja<select id="impVLoja">${lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===impV.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></label><label>Período<input disabled value="${esc(dBR(impV.de))} a ${esc(dBR(impV.ate))}"></label></div>
   ${impV.lojaPdf&&impV.lojaPdf!==impV.loja?`<p class="banner">Este relatório é da <b>Loja ${esc(impV.lojaPdf)}</b> e a loja escolhida é ${esc(lojaNome(impV.loja))}. Para não misturar as lojas, só dá para gravar na loja do relatório.</p>`:''}
   <p class="note">${d1===1?`Estas vendas viram o total de ${esc(ymNome(k))} até o dia ${d2}${d2>=diasMes(k)?' (mês fechado)':''}.`:`O período não começa no dia 1: as vendas ficam guardadas como vendas de ${d1} a ${d2} (aparecem na semana correspondente) e não mudam o total do mês.`} Quem não é vendedor (gerente, caixa etc.) já vem como "Não importar".</p>
-  <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Código</th><th>Nome no relatório</th><th class="n">Vendas</th><th>Ligar ao vendedor</th></tr></thead><tbody>
+  <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Código</th><th>Nome no relatório</th><th class="n">Venda líquida</th><th>Ligar ao vendedor</th></tr></thead><tbody>
   ${impV.linhas.map((l,i)=>`<tr><td>${esc(l.cod)}</td><td><b>${esc(l.nome)}</b></td><td class="n">${R(l.vendas)}</td><td><select data-impv="${i}">${vsL.map(v=>`<option value="${esc(v.id)}" ${l.liga===v.id?'selected':''}>${esc(v.nome)}${v.situacao==='Inativo'?' (inativo)':''}</option>`).join('')}<option value="__novo" ${l.liga==='__novo'?'selected':''}>+ Cadastrar como novo vendedor</option><option value="__ign" ${l.liga==='__ign'?'selected':''}>Não importar esta linha</option></select></td></tr>`).join('')}
   </tbody></table></div>
   <p class="note">Total que será gravado: ${R(impV.linhas.filter(l=>l.liga!=='__ign').reduce((s,l)=>s+l.vendas,0))} (relatório inteiro: ${R(impV.linhas.reduce((s,l)=>s+l.vendas,0))}).</p>
   <div class="acts"><button data-act="gravarV" ${impV.lojaPdf&&impV.lojaPdf!==impV.loja?'disabled':''}>Gravar vendas</button><button class="ghost" data-act="cancImpV">Cancelar</button></div></div>`}
 function parseVendas(lines){const txt=lines.join('\n'),out={loja:null,de:null,ate:null,linhas:[]};
-  const lj=txt.match(/Loja:\s*0?(\d+)/i);if(lj)out.loja=lj[1];
+  const lj=txt.match(/Loja:\s*0?(\d+)/i)||txt.match(/COMISS\S*\s+LOJA\s*0?(\d+)/i);if(lj)out.loja=lj[1];
+  const liq=/Venda\s*Liquida/i.test(txt.replace(/_/g,' '));
   const pe=txt.match(/Per[ií]odo:\s*(\d{2})\/(\d{2})\/(\d{4})\s*a\s*(\d{2})\/(\d{2})\/(\d{4})/i);if(pe){out.de=pe[3]+'-'+pe[2]+'-'+pe[1];out.ate=pe[6]+'-'+pe[5]+'-'+pe[4]}
-  for(const l of lines){const m=l.match(/^0?(\d+)\s*\/\s*(\d+)\s+(.+?)\s+(-?[\d\.]+,\d{2})(?:\s|$)/);if(!m)continue;if(out.loja&&m[1]!==out.loja)continue;
-    out.linhas.push({cod:m[2],nome:m[3].trim(),vendas:num(m[4])})}
+  for(const l of lines){const m=l.match(/^0?(\d+)\s*\/\s*(\d+)\s+(.+?)\s+(-?[\d\.]+,\d{2})(?:\s+(-?[\d\.]+,\d{2})\s+(-?[\d\.]+,\d{2}))?(?:\s|$)/);if(!m)continue;if(out.loja&&m[1]!==out.loja)continue;
+    const v=liq?m[6]:m[4];if(v==null)continue;out.linhas.push({cod:m[2],nome:m[3].trim(),vendas:num(v)})}
   return out}
 function linhasDe(items){const rows=[];for(const it of items){if(!it.str.trim())continue;let r=rows.find(r=>Math.abs(r.y-it.y)<3);if(!r){r={y:it.y,its:[]};rows.push(r)}r.its.push(it)}rows.sort((a,b)=>b.y-a.y);return rows.map(r=>r.its.sort((a,b)=>a.x-b.x).map(i=>i.str.trim()).join(' ').replace(/\s+/g,' '))}
 function parseMetas(lines,soTabela){const txt=lines.join('\n'),out={loja:null,ano:null,mes:null,total:null,linhas:[]};
@@ -307,7 +308,7 @@ async function lerPdf(file,tipo){const msg=$(tipo==='v'?'#impMsgV':'#impMsg');ms
     const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;let items=[];
     for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);const vp=pg.getViewport({scale:1});const c=await pg.getTextContent();items.push(...c.items.map(i=>{const t=pdfjsLib.Util.transform(vp.transform,i.transform);return{str:i.str,x:t[4],y:-t[5]-p*10000}}))}
     const ls=linhasDe(items);
-    if(/COMISS[AÃ]O DE VENDEDORES|Per[ií]odo:\s*\d/i.test(ls.join(' ')))return abreVendas(parseVendas(ls),msg);
+    if(/COMISS[AÃ]O DE VENDEDORES|COMISS[AÃ]O LOJA|Per[ií]odo:\s*\d/i.test(ls.join(' ')))return abreVendas(parseVendas(ls),msg);
     if(tipo==='v'){msg.textContent='Este PDF não parece o relatório de vendas (Comissão de vendedores). Se for o de metas, use o quadro ao lado.';return}
     abreImport(parseMetas(ls));
   }catch(e){msg.textContent='Não consegui ler este PDF ('+(e.message||e)+'). Tente colar o texto da tabela.'}}

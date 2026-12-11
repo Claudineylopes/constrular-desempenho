@@ -132,6 +132,7 @@ const now=new Date();let ano=now.getFullYear(),mes=now.getMonth()+1,fLoja='';
 const geral=()=>S.geral||{lojas:[],limMeta:5,limConv:3};
 const lojaNome=id=>(geral().lojas.find(l=>l.id===id)||{nome:'Loja '+id}).nome;
 const ehNey=()=>papel&&papel.tipo==='ney'&&verComo==='ney';
+const ehGeral=()=>papel&&papel.tipo==='geral';
 const lojasVis=()=>{const ls=geral().lojas.map(l=>l.id);if(!papel)return[];if(papel.tipo==='gerente')return[papel.loja];if(verComo!=='ney')return[verComo];return fLoja?[fLoja]:ls};
 const vendVis=(todos)=>Object.values(S.vend).filter(v=>lojasVis().includes(v.loja)&&(todos||v.situacao!=='Inativo')).sort((a,b)=>a.loja.localeCompare(b.loja)||a.nome.localeCompare(b.nome));
 
@@ -176,10 +177,10 @@ function header(){
   $('#fMes').innerHTML=MES.map((m,i)=>`<option value="${i+1}" ${i+1===mes?'selected':''}>${m}</option>`).join('');
   const anos=[];for(let a=2025;a<=Math.max(2028,now.getFullYear()+1);a++)anos.push(a);
   $('#fAno').innerHTML=anos.map(a=>`<option ${a===ano?'selected':''}>${a}</option>`).join('');
-  $('#lbLoja').classList.toggle('hidden',!ehNey());
+  $('#lbLoja').classList.toggle('hidden',!ehNey()&&!ehGeral());
   $('#fLoja').innerHTML=`<option value="">Todas as lojas</option>`+g.lojas.map(l=>`<option value="${esc(l.id)}" ${fLoja===l.id?'selected':''}>${esc(l.nome)}</option>`).join('');
   if(papel&&papel.tipo==='ney'){$('#lbVer').classList.remove('hidden');$('#verComo').innerHTML=`<option value="ney">${esc(perfil?perfil.nome:'Administrador')} (todas as lojas)</option>`+g.lojas.map(l=>`<option value="${esc(l.id)}" ${verComo===l.id?'selected':''}>Gerente da ${esc(l.nome)}</option>`).join('')}
-  $('#quem').textContent=!papel?'Constrular':(perfil?perfil.nome+' · ':'')+(ehNey()?'visão geral das lojas':lojaNome(lojasVis()[0])+(verComo!=='ney'?' (simulação de gerente)':''));
+  $('#quem').textContent=!papel?'Constrular':(perfil?perfil.nome+' · ':'')+(ehNey()?'visão geral das lojas':ehGeral()?'gerente geral · todas as lojas':lojaNome(lojasVis()[0])+(verComo!=='ney'?' (simulação de gerente)':''));
   $('#contaBox').classList.toggle('hidden',!papel);document.querySelector('.ctl').style.display=papel?'':'none';$('#nav').style.display=papel?'':'none';
 }
 
@@ -225,7 +226,7 @@ function pintaMes(){
 }
 
 function telaMetas(){
-  const lojas=ehNey()?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
+  const lojas=(ehNey()||ehGeral())?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
   let h=`<div class="duo">${ehNey()?`<div class="panel"><h2>Importar o PDF de metas</h2>
   <p class="note">O PDF do mês que o Claudiney envia. O sistema lê a loja, o mês, a meta da loja, a meta de cada vendedor e as metas por semana. Você confere antes de gravar.</p>
   <div class="drop" id="drop"><p><b>Arraste o PDF de metas aqui</b> ou</p><input type="file" id="pdf" accept="application/pdf,.pdf"></div>
@@ -245,7 +246,7 @@ function telaMetas(){
 }
 function telaImport(){
   const a=$('#impArea');if(!a)return;if(impV)return telaImportV(a);if(!imp){a.innerHTML='';return}
-  const lojas=ehNey()?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
+  const lojas=(ehNey()||ehGeral())?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
   const vsL=Object.values(S.vend).filter(v=>v.loja===imp.loja).sort((x,y)=>x.nome.localeCompare(y.nome));
   a.innerHTML=`<div class="panel"><h2>Conferir antes de gravar</h2>
   <div class="grid f"><label>Loja<select id="impLoja">${lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===imp.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></label>
@@ -261,7 +262,7 @@ function telaImport(){
   <p class="note">Soma das metas individuais: ${R(imp.linhas.reduce((s,l)=>s+l.meta,0))}. A meta da loja é guardada à parte e não precisa bater com essa soma.</p>
   <div class="acts"><button data-act="gravar" ${imp.lojaPdf&&imp.lojaPdf!==imp.loja?'disabled':''}>Gravar metas de ${esc(MES[imp.mes-1])}/${esc(imp.ano)}</button><button class="ghost" data-act="cancImp">Cancelar</button></div></div>`;
 }
-function telaImportV(a){const lojas=ehNey()?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
+function telaImportV(a){const lojas=(ehNey()||ehGeral())?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
   const vsL=Object.values(S.vend).filter(v=>v.loja===impV.loja).sort((x,y)=>(x.situacao==='Inativo')-(y.situacao==='Inativo')||x.nome.localeCompare(y.nome));
   for(const l of impV.linhas)if(l.liga===undefined){const n=norm(l.nome);const sug=vsL.find(v=>v.codigo&&v.codigo===l.cod)||vsL.find(v=>v.nomeRelatorio&&(n.startsWith(norm(v.nomeRelatorio))||norm(v.nomeRelatorio).startsWith(n)))||vsL.find(v=>n.startsWith(norm(v.nome)+' '));l.liga=sug?sug.id:'__ign'}
   const k=impV.de.slice(0,7),d1=+impV.de.slice(8),d2=+impV.ate.slice(8);
@@ -318,7 +319,7 @@ async function lerPdf(file,tipo){const msg=$(tipo==='v'?'#impMsgV':'#impMsg');ms
   }catch(e){msg.textContent='Não consegui ler este PDF ('+(e.message||e)+'). Tente colar o texto da tabela.'}}
 function abreVendas(r,msg){if(!r.linhas.length||!r.de){msg.textContent='Não encontrei o período e as linhas de vendas neste relatório.';impV=null;return telaImport()}
   if(r.de.slice(0,7)!==r.ate.slice(0,7)){msg.textContent='O período do relatório passa de um mês para outro. Tire um relatório dentro de um mês só.';return}
-  const vis=ehNey()?geral().lojas.map(l=>l.id):lojasVis();let loja=r.loja&&vis.includes(r.loja)?r.loja:vis[0];
+  const vis=(ehNey()||ehGeral())?geral().lojas.map(l=>l.id):lojasVis();let loja=r.loja&&vis.includes(r.loja)?r.loja:vis[0];
   imp=null;impV={loja,lojaPdf:r.loja,de:r.de,ate:r.ate,linhas:r.linhas,temQtd:r.temQtd};msg.textContent=`Encontrei ${r.linhas.length} linhas${r.loja?' da Loja '+r.loja:''}, de ${dBR(r.de)} a ${dBR(r.ate)}.`;telaImport();$('#impArea').scrollIntoView({behavior:'smooth'})}
 async function gravarVendas(){if(impV.lojaPdf&&impV.lojaPdf!==impV.loja)return;const k=impV.de.slice(0,7),d1=+impV.de.slice(8),d2=+impV.ate.slice(8);let n=0,tot=0;
   for(const l of impV.linhas){if(l.liga==='__ign')continue;let vid=l.liga;
@@ -334,7 +335,7 @@ async function gravarVendas(){if(impV.lojaPdf&&impV.lojaPdf!==impV.loja)return;c
   await save('mloja',mid,mo);
   const[aa,mm]=k.split('-').map(Number);ano=aa;mes=mm;impV=null;render();aviso(`Vendas gravadas para ${n} vendedores (${R(tot)})${ou?' + '+R(ou)+' de gerentes e outros no total da loja':''}, de ${d1} a ${d2} de ${ymNome(k)}. Veja na aba Mês.`)}
 function abreImport(r){const msg=$('#impMsg');if(!r.linhas.length){msg.textContent='Não encontrei a tabela de metas (Vendedor · Part. % · Meta). Confira o arquivo ou cole o texto.';imp=null;telaImport();return}
-  const vis=ehNey()?geral().lojas.map(l=>l.id):lojasVis();let loja=r.loja&&vis.includes(r.loja)?r.loja:vis[0];
+  const vis=(ehNey()||ehGeral())?geral().lojas.map(l=>l.id):lojasVis();let loja=r.loja&&vis.includes(r.loja)?r.loja:vis[0];
   impV=null;imp={loja,lojaPdf:r.loja,ano:r.ano||ano,mes:r.mes||mes,total:r.total,linhas:r.linhas,semanas:r.semanas||[]};msg.textContent=`Encontrei ${r.linhas.length} vendedores${r.loja?' da Loja '+r.loja:''}${r.mes?' em '+MES[r.mes-1]+'/'+r.ano:''}.`;telaImport()}
 async function gravarImport(){if(imp.lojaPdf&&imp.lojaPdf!==imp.loja)return;const k=ym(+imp.ano,+imp.mes);let n=0;
   for(const l of imp.linhas){if(l.liga==='__ign')continue;let vid=l.liga;
@@ -406,14 +407,14 @@ function textoRel(){const rows=resumoAno(),lv=lojasVis();let t=`RESUMO ANUAL ${a
   t+=`\nMÊS A MÊS\n`;porMes(lv).filter(m=>m.tm||m.tv).forEach(m=>{t+=`${m.nm}: meta ${R(m.tm)}, vendas ${R(m.tv)}, ${P(m.pct)}, bateram ${m.bat}\n`});
   t+=`\nTREINAMENTOS\n`;treinVis().forEach(x=>{const e=efeito(x);t+=`${dBR(x.data)} ${S.vend[x.vendedorId].nome} — ${x.tema}: ${e.txt} (% meta ${PP(e.dm)}, conversão ${PP(e.dc)})\n`});return t}
 
-function telaEquipe(){const vs=vendVis(1).sort((a,b)=>(a.situacao==='Inativo')-(b.situacao==='Inativo'));const lojas=ehNey()?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
+function telaEquipe(){const vs=vendVis(1).sort((a,b)=>(a.situacao==='Inativo')-(b.situacao==='Inativo'));const lojas=(ehNey()||ehGeral())?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
   return`<div class="panel"><h2>Equipe</h2><p class="note">Quando um vendedor sai da loja, use <b>Inativar</b>: ele some do acompanhamento a partir do mês atual, mas metas, vendas, conversas e treinamentos dele continuam guardados e aparecem nos relatórios e nos meses anteriores.</p><p class="note">"Nome no PDF de metas" é como o nome aparece no PDF; é por ele que a meta entra sozinha. A importação preenche isso quando você liga a linha ao vendedor.</p><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Loja</th><th>Situação</th><th>Nome no PDF de metas</th><th>Admissão</th><th>Observação</th><th></th></tr></thead><tbody>`+
   vs.map(v=>`<tr data-eq="${esc(v.id)}" ${v.situacao==='Inativo'?'style="opacity:.6"':''}><td><input data-e="nome" value="${esc(v.nome)}"></td><td><select data-e="loja" ${ehNey()?'':'disabled'}>${geral().lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===v.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></td><td><select data-e="situacao">${opts(['Ativo','Período inicial','Férias / afastado','Inativo'],v.situacao)}</select></td><td><input data-e="nomeRelatorio" value="${esc(v.nomeRelatorio||'')}"></td><td><input type="date" data-e="admissao" value="${esc(v.admissao||'')}"></td><td><input data-e="obs" value="${esc(v.obs||'')}"></td><td>${v.situacao==='Inativo'?`<button class="ghost sm" data-act="reativar" data-id="${esc(v.id)}">Reativar</button>`:`<button class="ghost sm" data-act="inativar" data-id="${esc(v.id)}">Inativar</button>`}</td></tr>`).join('')+
   `</tbody></table></div><form id="fNovo" class="grid f" style="margin-top:16px"><label>Novo vendedor<input id="nNome" required placeholder="Nome"></label><label>Loja<select id="nLoja">${lojas.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select></label><label>Nome no PDF (opcional)<input id="nRel"></label><label>&nbsp;<button>Adicionar</button></label></form></div>`}
 
 function telaAcessos(){const g=geral();
-  return`<div class="panel"><h2>Usuários</h2><p class="note">Cada gerente entra com usuário e senha e vê só a filial dele. O administrador vê todas.</p><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Filial</th><th>Nova senha</th><th></th></tr></thead><tbody>${S.usuarios.map(u=>`<tr data-uid="${esc(u.user_id)}"><td><input data-u="nome" value="${esc(u.nome)}"></td><td><b>${esc(u.usuario)}</b></td><td><select data-u="papel"><option value="gerente" ${u.papel==='gerente'?'selected':''}>Gerente</option><option value="admin" ${u.papel==='admin'?'selected':''}>Administrador</option></select></td><td><select data-u="loja"><option value="">—</option>${g.lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===u.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></td><td><div style="display:flex;gap:6px"><input data-u="senha" placeholder="mín. 6 caracteres" style="min-width:140px"><button class="ghost sm" data-act="trocaSenha" data-id="${esc(u.user_id)}">Trocar</button></div></td><td>${u.user_id===meuId?'':confirmDel===u.user_id?`<button class="red sm" data-act="remUser" data-id="${esc(u.user_id)}">Confirmar</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(u.user_id)}">Remover</button>`}</td></tr>`).join('')}</tbody></table></div>
-  <form id="fUser" class="grid f" style="margin-top:16px"><label>Nome<input id="uNome" required></label><label>Usuário (para entrar)<input id="uUser" required autocapitalize="none" placeholder="ex.: fabiojunior"></label><label>Senha inicial<input id="uSenha" required minlength="6"></label><label>Perfil<select id="uPapel"><option value="gerente">Gerente</option><option value="admin">Administrador</option></select></label><label>Filial<select id="uLoja">${g.lojas.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select></label><label>&nbsp;<button>Criar usuário</button></label></form></div>
+  return`<div class="panel"><h2>Usuários</h2><p class="note">Cada gerente entra com usuário e senha e vê só a filial dele. O gerente geral vê todas as lojas (sem importar metas nem mexer em usuários). O administrador vê e faz tudo.</p><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Filial</th><th>Nova senha</th><th></th></tr></thead><tbody>${S.usuarios.map(u=>`<tr data-uid="${esc(u.user_id)}"><td><input data-u="nome" value="${esc(u.nome)}"></td><td><b>${esc(u.usuario)}</b></td><td><select data-u="papel"><option value="gerente" ${u.papel==='gerente'?'selected':''}>Gerente</option><option value="geral" ${u.papel==='geral'?'selected':''}>Gerente geral (todas as lojas)</option><option value="admin" ${u.papel==='admin'?'selected':''}>Administrador</option></select></td><td><select data-u="loja"><option value="">—</option>${g.lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===u.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></td><td><div style="display:flex;gap:6px"><input data-u="senha" placeholder="mín. 6 caracteres" style="min-width:140px"><button class="ghost sm" data-act="trocaSenha" data-id="${esc(u.user_id)}">Trocar</button></div></td><td>${u.user_id===meuId?'':confirmDel===u.user_id?`<button class="red sm" data-act="remUser" data-id="${esc(u.user_id)}">Confirmar</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(u.user_id)}">Remover</button>`}</td></tr>`).join('')}</tbody></table></div>
+  <form id="fUser" class="grid f" style="margin-top:16px"><label>Nome<input id="uNome" required></label><label>Usuário (para entrar)<input id="uUser" required autocapitalize="none" placeholder="ex.: fabiojunior"></label><label>Senha inicial<input id="uSenha" required minlength="6"></label><label>Perfil<select id="uPapel"><option value="gerente">Gerente</option><option value="geral">Gerente geral (todas as lojas)</option><option value="admin">Administrador</option></select></label><label>Filial<select id="uLoja">${g.lojas.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select></label><label>&nbsp;<button>Criar usuário</button></label></form></div>
   <div class="panel"><h2>Lojas</h2><div class="grid f">${g.lojas.map(l=>`<label>Nome da loja ${esc(l.id)}<input data-loja="${esc(l.id)}" value="${esc(l.nome)}"></label>`).join('')}</div></div>
   <div class="panel"><h2>Efeito dos treinamentos</h2><div class="grid f"><label>Mudança mínima em % da meta (pontos)<input id="limMeta" inputmode="decimal" value="${esc(g.limMeta??5)}"></label><label>Mudança mínima em conversão (pontos)<input id="limConv" inputmode="decimal" value="${esc(g.limConv??3)}"></label></div></div>`}
 async function fn(body){const{data,error}=await sb.functions.invoke('usuarios',{body});if(error){let m=error.message;try{const j=await error.context.json();m=j.erro||m}catch(_){}aviso(m);return null}if(data&&data.erro){aviso(data.erro);return null}return data}
@@ -565,7 +566,7 @@ async function entrar(){
   const{data:{user}}=await sb.auth.getUser();if(!user){papel=null;return render()}
   meuId=user.id;const{data:p}=await sb.from('perfis').select('*').eq('user_id',user.id).maybeSingle();
   if(!p){await sb.auth.signOut();papel=null;loginMsg='Usuário sem perfil. Fale com o Claudiney.';return render()}
-  perfil=p;papel=p.papel==='admin'?{tipo:'ney'}:{tipo:'gerente',loja:p.loja};verComo='ney';
+  perfil=p;papel=p.papel==='admin'?{tipo:'ney'}:p.papel==='geral'?{tipo:'geral'}:{tipo:'gerente',loja:p.loja};verComo='ney';
   $('#main').innerHTML='<p class="note">Carregando dados…</p>';header();
   try{await carregar()}catch(e){$('#main').innerHTML='<div class="banner">Não foi possível carregar os dados ('+esc(e.message||e)+'). Recarregue a página.</div>';return}
   render()}

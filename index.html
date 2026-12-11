@@ -41,6 +41,7 @@ textarea{min-height:70px;resize:vertical}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--brick);outline-offset:1px}
 button{min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--brick);background:var(--brick);color:#fff;font-weight:600;cursor:pointer}
 button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:disabled{opacity:.45;cursor:not-allowed}
 button.red{background:var(--brick);border-color:var(--brick);color:#fff}
 button.sm{min-height:34px;padding:4px 10px;font-size:14px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
@@ -169,7 +170,7 @@ const treinVis=()=>Object.values(S.trein).filter(c=>{const v=S.vend[c.vendedorId
 /* ---------- cabeçalho ---------- */
 const ROTAS=[['mes','Mês'],['metas','Importar metas e vendas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['reunioes','Reuniões'],['atas','Pesquisar atas'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários']];
 function header(){
-  $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[1]}</a>`).join('');
+  $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[0]==='metas'&&!ehNey()?'Importar vendas':r[1]}</a>`).join('');
   const g=geral();
   $('#fMes').innerHTML=MES.map((m,i)=>`<option value="${i+1}" ${i+1===mes?'selected':''}>${m}</option>`).join('');
   const anos=[];for(let a=2025;a<=Math.max(2028,now.getFullYear()+1);a++)anos.push(a);
@@ -223,18 +224,18 @@ function pintaMes(){
 
 function telaMetas(){
   const lojas=ehNey()?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
-  let h=`<div class="duo"><div class="panel"><h2>Importar o PDF de metas</h2>
+  let h=`<div class="duo">${ehNey()?`<div class="panel"><h2>Importar o PDF de metas</h2>
   <p class="note">O PDF do mês que o Claudiney envia. O sistema lê a loja, o mês, a meta da loja, a meta de cada vendedor e as metas por semana. Você confere antes de gravar.</p>
   <div class="drop" id="drop"><p><b>Arraste o PDF de metas aqui</b> ou</p><input type="file" id="pdf" accept="application/pdf,.pdf"></div>
   <details style="margin-top:12px"><summary>O PDF não abre? Cole o texto da tabela</summary><textarea id="colar" placeholder="JAQUELINE 9,20 R$ 160.000,00"></textarea><button class="ghost sm" data-act="colar" style="margin-top:6px">Ler texto colado</button></details>
-  <p id="impMsg" class="note"></p></div>
+  <p id="impMsg" class="note"></p></div>`:''}
   <div class="panel"><h2>Importar o relatório de vendas</h2>
   <p class="note">O relatório "Comissão de vendedores" do sistema da loja, em PDF. Conta a coluna <b>Vendas</b>. Para o mês todo ou até hoje, tire do dia 1 até a data desejada. Para separar as semanas, importe no fim de cada semana.</p>
   <div class="drop" id="dropV"><p><b>Arraste o PDF de vendas aqui</b> ou</p><input type="file" id="pdfV" accept="application/pdf,.pdf"></div>
   <p id="impMsgV" class="note"></p></div></div><div id="impArea"></div>`;
   // metas já gravadas
   const k=ym(ano,mes);const rows=Object.values(S.metas).filter(m=>m.ym===k&&lojasVis().includes(m.loja)).sort((a,b)=>a.loja.localeCompare(b.loja)||b.meta-a.meta);
-  h+=`<div class="panel"><h2>Meta das lojas em ${ymNome(k)}</h2><div class="grid f">${lojas.map(l=>{const x=S.mloja[l.id+'_'+k];return`<label>${esc(l.nome)}<input data-ml="${esc(l.id)}" inputmode="decimal" value="${x&&x.meta>0?esc(x.meta.toLocaleString('pt-BR',{minimumFractionDigits:2})):''}" placeholder="Sem meta lançada (usa a soma: ${esc(R(somaInd(l.id,k)))})"></label>`}).join('')}</div><p class="note">Vem do PDF na importação. Pode corrigir aqui.</p></div>`;
+  h+=`<div class="panel"><h2>Meta das lojas em ${ymNome(k)}</h2><div class="grid f">${lojas.map(l=>{const x=S.mloja[l.id+'_'+k];return`<label>${esc(l.nome)}<input data-ml="${esc(l.id)}" ${ehNey()?'':'disabled'} inputmode="decimal" value="${x&&x.meta>0?esc(x.meta.toLocaleString('pt-BR',{minimumFractionDigits:2})):''}" placeholder="Sem meta lançada (usa a soma: ${esc(R(somaInd(l.id,k)))})"></label>`}).join('')}</div><p class="note">${ehNey()?'Vem do PDF na importação. Pode corrigir aqui.':'As metas são lançadas pelo Claudiney todo mês.'}</p></div>`;
   h+=`<div class="panel"><h2>Metas gravadas em ${ymNome(k)}</h2>`;
   if(!rows.length)h+=`<p class="note">Nenhuma meta gravada para este mês${lojas.length>1?'':' nesta loja'}.</p>`;
   else{h+=`<div class="scroll"><table class="stack"><thead><tr><th>Loja</th><th>Nome no PDF</th><th>Vendedor</th><th class="n">Part. %</th><th class="n">Meta do mês</th>${rows.some(m=>m.semanas)?(rows.find(m=>m.semanas).semanas.map((w,i)=>`<th class="n">${i+1}ª semana<br><small>${w.de} a ${w.ate}</small></th>`).join('')):''}</tr></thead><tbody>`+rows.map(m=>{const v=m.vendedorId?S.vend[m.vendedorId]:Object.values(S.vend).find(x=>x.loja===m.loja&&norm(x.nomeRelatorio)===norm(m.nomeRel));return`<tr><td>${esc(lojaNome(m.loja))}</td><td>${esc(m.nomeRel)}</td><td>${v?esc(v.nome):'<span class="tag t-no">Não ligado</span>'}</td><td class="n">${esc((m.part??0).toLocaleString('pt-BR'))}</td><td class="n">${R(m.meta)}</td>${(m.semanas||[]).map(w=>`<td class="n">${R(w.meta)}</td>`).join('')}</tr>`}).join('')+`</tbody></table></div><p class="note">Total do mês: <b>${R(rows.reduce((s,m)=>s+(m.meta||0),0))}</b>${rows.some(m=>m.semanas)?' · por semana: '+rows.find(m=>m.semanas).semanas.map((w,j)=>`${j+1}ª ${R(rows.reduce((s,m)=>s+((m.semanas||[])[j]?.meta||0),0))}`).join(' · '):''}</p>`}
@@ -248,7 +249,7 @@ function telaImport(){
   <div class="grid f"><label>Loja<select id="impLoja">${lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===imp.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></label>
   <label>Mês<select id="impMes">${MES.map((m,i)=>`<option value="${i+1}" ${i+1===imp.mes?'selected':''}>${m}</option>`).join('')}</select></label>
   <label>Ano<input id="impAno" inputmode="numeric" value="${esc(imp.ano)}"></label></div>
-  ${imp.lojaPdf&&imp.lojaPdf!==imp.loja?`<p class="banner">O PDF diz <b>Loja ${esc(imp.lojaPdf)}</b>, mas está selecionada ${esc(lojaNome(imp.loja))}. Confira.</p>`:''}
+  ${imp.lojaPdf&&imp.lojaPdf!==imp.loja?`<p class="banner">Este PDF é da <b>Loja ${esc(imp.lojaPdf)}</b> e a loja escolhida é ${esc(lojaNome(imp.loja))}. Para não misturar as lojas, só dá para gravar na loja do PDF.</p>`:''}
   <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Nome no PDF</th><th class="n">Part. %</th><th class="n">Meta</th>${imp.semanas.map((w,i)=>`<th class="n">${i+1}ª semana<br><small>${i===imp.semanas.length-1?`${w.de} ao fim`:`${w.de} a ${w.ate}`}</small></th>`).join('')}<th>Ligar ao vendedor</th></tr></thead><tbody>
   ${imp.linhas.map((l,i)=>{const sug=vsL.find(v=>norm(v.nomeRelatorio)===norm(l.nome))||vsL.find(v=>norm(l.nome).startsWith(norm(v.nome)));if(l.liga===undefined)l.liga=sug?sug.id:'__novo';
     return`<tr><td><b>${esc(l.nome)}</b></td><td class="n">${esc(l.part.toLocaleString('pt-BR'))}</td><td class="n">${l.meta>0?R(l.meta):'Sem meta'}</td>${imp.semanas.map((w,j)=>`<td class="n">${R(l.sem[j])}${l.semAuto&&l.meta>0?'<br><small class="t-warn">dividida por igual</small>':''}</td>`).join('')}<td><select data-imp="${i}">${vsL.map(v=>`<option value="${esc(v.id)}" ${l.liga===v.id?'selected':''}>${esc(v.nome)}</option>`).join('')}<option value="__novo" ${l.liga==='__novo'?'selected':''}>+ Cadastrar como novo vendedor</option><option value="__ign" ${l.liga==='__ign'?'selected':''}>Não importar esta linha</option></select></td></tr>`}).join('')}
@@ -256,7 +257,7 @@ function telaImport(){
   ${imp.linhas.some(l=>l.semAuto&&l.meta>0)?`<p class="banner">O PDF não trouxe a divisão por semana de ${imp.linhas.filter(l=>l.semAuto&&l.meta>0).map(l=>esc(l.nome)).join(', ')}. Dividi a meta do mês por igual nas ${imp.semanas.length} semanas.</p>`:''}
   <div class="grid f" style="margin-top:12px"><label>Meta da loja (do PDF)<input id="impTotal" inputmode="decimal" value="${imp.total!=null?esc(imp.total.toLocaleString('pt-BR',{minimumFractionDigits:2})):''}"></label></div>
   <p class="note">Soma das metas individuais: ${R(imp.linhas.reduce((s,l)=>s+l.meta,0))}. A meta da loja é guardada à parte e não precisa bater com essa soma.</p>
-  <div class="acts"><button data-act="gravar">Gravar metas de ${esc(MES[imp.mes-1])}/${esc(imp.ano)}</button><button class="ghost" data-act="cancImp">Cancelar</button></div></div>`;
+  <div class="acts"><button data-act="gravar" ${imp.lojaPdf&&imp.lojaPdf!==imp.loja?'disabled':''}>Gravar metas de ${esc(MES[imp.mes-1])}/${esc(imp.ano)}</button><button class="ghost" data-act="cancImp">Cancelar</button></div></div>`;
 }
 function telaImportV(a){const lojas=ehNey()?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
   const vsL=Object.values(S.vend).filter(v=>v.loja===impV.loja).sort((x,y)=>(x.situacao==='Inativo')-(y.situacao==='Inativo')||x.nome.localeCompare(y.nome));
@@ -264,13 +265,13 @@ function telaImportV(a){const lojas=ehNey()?geral().lojas:geral().lojas.filter(l
   const k=impV.de.slice(0,7),d1=+impV.de.slice(8),d2=+impV.ate.slice(8);
   a.innerHTML=`<div class="panel"><h2>Conferir as vendas antes de gravar</h2>
   <div class="grid f"><label>Loja<select id="impVLoja">${lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===impV.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></label><label>Período<input disabled value="${esc(dBR(impV.de))} a ${esc(dBR(impV.ate))}"></label></div>
-  ${impV.lojaPdf&&impV.lojaPdf!==impV.loja?`<p class="banner">O relatório diz <b>Loja ${esc(impV.lojaPdf)}</b>, mas está selecionada ${esc(lojaNome(impV.loja))}. Confira.</p>`:''}
+  ${impV.lojaPdf&&impV.lojaPdf!==impV.loja?`<p class="banner">Este relatório é da <b>Loja ${esc(impV.lojaPdf)}</b> e a loja escolhida é ${esc(lojaNome(impV.loja))}. Para não misturar as lojas, só dá para gravar na loja do relatório.</p>`:''}
   <p class="note">${d1===1?`Estas vendas viram o total de ${esc(ymNome(k))} até o dia ${d2}${d2>=diasMes(k)?' (mês fechado)':''}.`:`O período não começa no dia 1: as vendas ficam guardadas como vendas de ${d1} a ${d2} (aparecem na semana correspondente) e não mudam o total do mês.`} Quem não é vendedor (gerente, caixa etc.) já vem como "Não importar".</p>
   <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Código</th><th>Nome no relatório</th><th class="n">Vendas</th><th>Ligar ao vendedor</th></tr></thead><tbody>
   ${impV.linhas.map((l,i)=>`<tr><td>${esc(l.cod)}</td><td><b>${esc(l.nome)}</b></td><td class="n">${R(l.vendas)}</td><td><select data-impv="${i}">${vsL.map(v=>`<option value="${esc(v.id)}" ${l.liga===v.id?'selected':''}>${esc(v.nome)}${v.situacao==='Inativo'?' (inativo)':''}</option>`).join('')}<option value="__novo" ${l.liga==='__novo'?'selected':''}>+ Cadastrar como novo vendedor</option><option value="__ign" ${l.liga==='__ign'?'selected':''}>Não importar esta linha</option></select></td></tr>`).join('')}
   </tbody></table></div>
   <p class="note">Total que será gravado: ${R(impV.linhas.filter(l=>l.liga!=='__ign').reduce((s,l)=>s+l.vendas,0))} (relatório inteiro: ${R(impV.linhas.reduce((s,l)=>s+l.vendas,0))}).</p>
-  <div class="acts"><button data-act="gravarV">Gravar vendas</button><button class="ghost" data-act="cancImpV">Cancelar</button></div></div>`}
+  <div class="acts"><button data-act="gravarV" ${impV.lojaPdf&&impV.lojaPdf!==impV.loja?'disabled':''}>Gravar vendas</button><button class="ghost" data-act="cancImpV">Cancelar</button></div></div>`}
 function parseVendas(lines){const txt=lines.join('\n'),out={loja:null,de:null,ate:null,linhas:[]};
   const lj=txt.match(/Loja:\s*0?(\d+)/i);if(lj)out.loja=lj[1];
   const pe=txt.match(/Per[ií]odo:\s*(\d{2})\/(\d{2})\/(\d{4})\s*a\s*(\d{2})\/(\d{2})\/(\d{4})/i);if(pe){out.de=pe[3]+'-'+pe[2]+'-'+pe[1];out.ate=pe[6]+'-'+pe[5]+'-'+pe[4]}
@@ -312,9 +313,9 @@ async function lerPdf(file,tipo){const msg=$(tipo==='v'?'#impMsgV':'#impMsg');ms
   }catch(e){msg.textContent='Não consegui ler este PDF ('+(e.message||e)+'). Tente colar o texto da tabela.'}}
 function abreVendas(r,msg){if(!r.linhas.length||!r.de){msg.textContent='Não encontrei o período e as linhas de vendas neste relatório.';impV=null;return telaImport()}
   if(r.de.slice(0,7)!==r.ate.slice(0,7)){msg.textContent='O período do relatório passa de um mês para outro. Tire um relatório dentro de um mês só.';return}
-  const vis=lojasVis();let loja=r.loja&&vis.includes(r.loja)?r.loja:vis[0];
+  const vis=ehNey()?geral().lojas.map(l=>l.id):lojasVis();let loja=r.loja&&vis.includes(r.loja)?r.loja:vis[0];
   imp=null;impV={loja,lojaPdf:r.loja,de:r.de,ate:r.ate,linhas:r.linhas};msg.textContent=`Encontrei ${r.linhas.length} linhas${r.loja?' da Loja '+r.loja:''}, de ${dBR(r.de)} a ${dBR(r.ate)}.`;telaImport();$('#impArea').scrollIntoView({behavior:'smooth'})}
-async function gravarVendas(){const k=impV.de.slice(0,7),d1=+impV.de.slice(8),d2=+impV.ate.slice(8);let n=0,tot=0;
+async function gravarVendas(){if(impV.lojaPdf&&impV.lojaPdf!==impV.loja)return;const k=impV.de.slice(0,7),d1=+impV.de.slice(8),d2=+impV.ate.slice(8);let n=0,tot=0;
   for(const l of impV.linhas){if(l.liga==='__ign')continue;let vid=l.liga;
     if(vid==='__novo'){vid=rid();l.liga=vid;await save('vend',vid,{nome:titulo(l.nome.split(' ')[0]),loja:impV.loja,situacao:'Ativo',nomeRelatorio:'',codigo:l.cod,admissao:'',obs:'Cadastrado pela importação de vendas'})}
     else{const v=S.vend[vid];if(v&&v.codigo!==l.cod)await save('vend',vid,{...v,codigo:l.cod})}
@@ -324,9 +325,9 @@ async function gravarVendas(){const k=impV.de.slice(0,7),d1=+impV.de.slice(8),d2
     await save('acomp',id,a);n++;tot+=l.vendas}
   const[aa,mm]=k.split('-').map(Number);ano=aa;mes=mm;impV=null;render();aviso(`Vendas gravadas para ${n} vendedores (${R(tot)}), de ${d1} a ${d2} de ${ymNome(k)}. Veja na aba Mês.`)}
 function abreImport(r){const msg=$('#impMsg');if(!r.linhas.length){msg.textContent='Não encontrei a tabela de metas (Vendedor · Part. % · Meta). Confira o arquivo ou cole o texto.';imp=null;telaImport();return}
-  const vis=lojasVis();let loja=r.loja&&geral().lojas.some(l=>l.id===r.loja)?r.loja:vis[0];if(!vis.includes(loja))loja=vis[0];
+  const vis=ehNey()?geral().lojas.map(l=>l.id):lojasVis();let loja=r.loja&&vis.includes(r.loja)?r.loja:vis[0];
   impV=null;imp={loja,lojaPdf:r.loja,ano:r.ano||ano,mes:r.mes||mes,total:r.total,linhas:r.linhas,semanas:r.semanas||[]};msg.textContent=`Encontrei ${r.linhas.length} vendedores${r.loja?' da Loja '+r.loja:''}${r.mes?' em '+MES[r.mes-1]+'/'+r.ano:''}.`;telaImport()}
-async function gravarImport(){const k=ym(+imp.ano,+imp.mes);let n=0;
+async function gravarImport(){if(imp.lojaPdf&&imp.lojaPdf!==imp.loja)return;const k=ym(+imp.ano,+imp.mes);let n=0;
   for(const l of imp.linhas){if(l.liga==='__ign')continue;let vid=l.liga;
     if(vid==='__novo'){vid=rid();l.ligaFinal=vid;await save('vend',vid,{nome:titulo(l.nome.split(' ')[0]),loja:imp.loja,situacao:'Ativo',nomeRelatorio:l.nome,admissao:'',obs:'Cadastrado pela importação de metas'})}
     else{const v=S.vend[vid];if(v&&norm(v.nomeRelatorio)!==norm(l.nome))await save('vend',vid,{...v,nomeRelatorio:l.nome})}
@@ -505,7 +506,7 @@ M.addEventListener('change',async e=>{const t=e.target;
 M.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
   if(a==='inativar'||a==='reativar'){const v=S.vend[id];if(!v)return;const n={...v};if(a==='inativar'){n.situacao='Inativo';n.inativoDesde=ym(now.getFullYear(),now.getMonth()+1)}else{n.situacao='Ativo';delete n.inativoDesde}await save('vend',id,n);render();return aviso(a==='inativar'?v.nome+' foi inativado. O histórico continua nos relatórios; ele some do acompanhamento a partir deste mês.':v.nome+' voltou a ficar ativo.')}
   if(a==='obs')return $('#obs-'+CSS.escape(id)).classList.toggle('hidden');
-  if(a==='gravar')return gravarImport();if(a==='cancImp'){imp=null;return render()}
+  if(a==='gravar')return ehNey()?gravarImport():null;if(a==='cancImp'){imp=null;return render()}
   if(a==='gravarV')return gravarVendas();if(a==='cancImpV'){impV=null;return render()}
   if(a==='colar'){const tx=$('#colar').value.split(/\n/).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);return abreImport(parseMetas(tx,!/VENDEDOR/i.test(tx.join(' '))))}
   if(a==='editConv'){editConv=id;sujos.clear();render();return scrollTo(0,0)}if(a==='cancConv'){editConv=null;sujos.clear();return render()}

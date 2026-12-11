@@ -57,7 +57,7 @@ th{text-align:left;font-weight:600;font-size:13px;color:var(--mute);border-botto
 td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:middle}td.nw{white-space:nowrap}
 td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 td input,td select{min-height:36px;padding:5px 8px;font-size:15px}
-td input.num{width:120px;text-align:right}td input.qt{width:84px;text-align:right}
+td input.num{width:140px;text-align:right;font-variant-numeric:tabular-nums}td input.qt{width:84px;text-align:right}
 tr.loja td{background:var(--soft);font-weight:700;border-bottom:2px solid var(--ink)}
 .bar{position:relative;height:8px;background:var(--soft);border-radius:4px;min-width:70px;margin-top:3px}
 .bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:4px}
@@ -112,7 +112,8 @@ const AVAL=['','Excelente','Bom','Regular','Precisa melhorar','Não avaliado'];
 const R=n=>n==null||n===''||isNaN(n)?'—':Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
 const P=n=>n==null||!isFinite(n)?'—':(n*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
 const PP=n=>n==null||!isFinite(n)?'—':(n>0?'+':'')+(n*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+' p.p.';
-const num=s=>{if(s==null)return null;s=String(s).replace(/R\$|\s/g,'');if(s===''||s==='-')return s==='-'?0:null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=Number(s);return isFinite(n)?n:null};
+const num=s=>{if(s==null)return null;s=String(s).replace(/R\$|\s/g,'');if(s===''||s==='-')return s==='-'?0:null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const n=Number(s);return isFinite(n)?n:null};
+const BR=n=>n==null||n===''?'':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
 const ym=(a,m)=>a+'-'+String(m).padStart(2,'0');
 const addM=(k,d)=>{let[a,m]=k.split('-').map(Number);m+=d;while(m<1){m+=12;a--}while(m>12){m-=12;a++}return ym(a,m)};
@@ -193,7 +194,7 @@ function telaMes(){
   for(const v of vs){if(varias&&v.loja!==lj){lj=v.loja;html+=`<tr class="loja"><td colspan="11">${esc(lojaNome(lj))}</td></tr>`}
     const l=linha(v,k),id=v.id;
     html+=`<tr data-vid="${esc(id)}"><td><b>${esc(v.nome)}</b></td><td class="n" data-c="meta"></td>
-    <td class="n"><input class="num" inputmode="decimal" id="in-${esc(id)}-vendas" data-f="vendas" value="${l.vendas??''}" aria-label="Vendas de ${esc(v.nome)}"></td>
+    <td class="n"><input class="num" inputmode="decimal" id="in-${esc(id)}-vendas" data-f="vendas" value="${BR(l.vendas)}" placeholder="0,00" aria-label="Vendas de ${esc(v.nome)}"></td>
     <td data-c="pct"></td><td data-c="res"></td>
     <td class="n"><input class="qt" inputmode="numeric" id="in-${esc(id)}-atend" data-f="atend" value="${l.at??''}" aria-label="Atendimentos"></td>
     <td class="n"><input class="qt" inputmode="numeric" id="in-${esc(id)}-fech" data-f="fech" value="${l.fe??''}" aria-label="Vendas fechadas"></td>
@@ -505,7 +506,7 @@ M.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='impTotal'){imp.total=num(t.value);return}if(t.id==='impMes'){imp.mes=+t.value;return telaImport()}if(t.id==='impAno'){imp.ano=+t.value||ano;return telaImport()}
   if(t.id==='pdf'&&t.files[0])return lerPdf(t.files[0]);
   if(t.dataset.f){const vid=t.dataset.vid||t.closest('tr[data-vid]')?.dataset.vid;const v=S.vend[vid];if(!v)return;const k=ym(ano,mes),id=vid+'_'+k;const a={...(S.acomp[id]||{vendedorId:vid,loja:v.loja,ym:k})};
-    const f=t.dataset.f;if(['vendas','atend','fech'].includes(f)){const n=num(t.value);if(t.value.trim()&&n==null){t.style.borderColor='var(--brick)';return}t.style.borderColor='';a[f]=n}else a[f]=t.value;a.loja=v.loja;
+    const f=t.dataset.f;if(['vendas','atend','fech'].includes(f)){const n=num(t.value);if(t.value.trim()&&n==null){t.style.borderColor='var(--brick)';return}t.style.borderColor='';a[f]=n;if(f==='vendas')t.value=BR(n)}else a[f]=t.value;a.loja=v.loja;
     await save('acomp',id,a);return pintaMes()}
   if(t.dataset.ml){const k=ym(ano,mes),n=num(t.value);const id=t.dataset.ml+'_'+k;const o=S.mloja[id]||{};if(n>0)await save('mloja',id,{...o,loja:t.dataset.ml,ym:k,meta:n,importadoEm:''});else if(o.outras!=null){const c={...o};delete c.meta;await save('mloja',id,c)}else await del('mloja',id);return}
   if(t.dataset.u&&t.dataset.u!=='senha'){const tr=t.closest('tr'),u=S.usuarios.find(x=>x.user_id===tr.dataset.uid);if(!u)return;u[t.dataset.u]=t.value||null;if(u.papel==='gerente'&&!u.loja){aviso('Escolha a filial do gerente.');return}const r=await fn({acao:'alterar',user_id:u.user_id,nome:u.nome,papel:u.papel,loja:u.loja});if(r)aviso('Usuário atualizado.');return}

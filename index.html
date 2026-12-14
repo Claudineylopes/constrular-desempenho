@@ -32,6 +32,10 @@ h1{font-size:clamp(26px,3.4vw,38px)}h2{font-size:22px;margin-bottom:12px}h3{font
 nav{display:flex;gap:2px;overflow-x:auto;margin-top:16px}
 nav a{flex:none;color:#fff2f0;text-decoration:none;padding:12px 16px;border-radius:6px 6px 0 0;font-weight:500;min-height:44px}
 nav a.on{background:var(--bg);color:var(--ink)}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:#ffca01;color:#161412;font-size:12px;font-weight:700;text-align:center;line-height:20px}
+.avisos{list-style:none;margin:0;padding:0;display:grid;gap:8px}.avisos li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:6px;background:var(--soft);border-left:4px solid var(--line)}
+.avisos .av-alto{border-left-color:var(--brick)}.avisos .av-medio{border-left-color:#e0a800}.avisos .av-baixo{border-left-color:var(--mute)}.avisos .av-ok{border-left-color:var(--ok)}
+a.btn{display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none;font-weight:600;flex:none}
 nav a:focus-visible{outline:2px solid #ffca01}
 main{padding:22px max(4vw,16px) 60px;max-width:1400px;margin:0 auto}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:18px}
@@ -172,9 +176,9 @@ const convVis=()=>Object.values(S.conv).filter(c=>{const v=S.vend[c.vendedorId];
 const treinVis=()=>Object.values(S.trein).filter(c=>{const v=S.vend[c.vendedorId];return v&&lojasVis().includes(v.loja)});
 
 /* ---------- cabeçalho ---------- */
-const ROTAS=[['mes','Mês'],['metas','Importar metas e vendas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['reunioes','Reuniões'],['atas','Pesquisar atas'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários']];
+const ROTAS=[['mes','Mês'],['metas','Importar metas e vendas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['reunioes','Reuniões'],['atas','Pesquisar atas'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários'],['avisos','Avisos']];
 function header(){
-  $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[0]==='metas'&&!ehNey()?'Importar vendas':r[1]}</a>`).join('');
+  $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[0]==='metas'&&!ehNey()?'Importar vendas':r[1]}${r[0]==='avisos'&&papel?(n=>n?` <span class="badge">${n}</span>`:'')(avisos().filter(a=>a.grupo!=='positivo').length):''}</a>`).join('');
   const g=geral();
   $('#fMes').innerHTML=MES.map((m,i)=>`<option value="${i+1}" ${i+1===mes?'selected':''}>${m}</option>`).join('');
   const anos=[];for(let a=2025;a<=Math.max(2028,now.getFullYear()+1);a++)anos.push(a);
@@ -185,6 +189,71 @@ function header(){
   $('#quem').textContent=!papel?'Constrular':(perfil?perfil.nome+' · ':'')+(ehNey()?'visão geral das lojas':ehGeral()?'gerente geral · todas as lojas':lojaNome(lojasVis()[0])+(verComo!=='ney'?' (simulação de gerente)':''));
   $('#contaBox').classList.toggle('hidden',!papel);document.querySelector('.ctl').style.display=papel?'':'none';$('#nav').style.display=papel?'':'none';
 }
+
+/* ---------- avisos ---------- */
+const LIM={ritmo:.15,semana:.8,pct:.20,ticket:.25,qtd:.30,conv:.10,queda:.20,devol:.05,ataDias:3};
+function avisos(){const out=[],hj=hoje(),k=hj.slice(0,7),dia=+hj.slice(8),kAnt=addM(k,-1),kRef=dia>=8?k:kAnt;
+  const add=(grupo,nivel,loja,texto,link)=>out.push({grupo,nivel,loja,texto,link});
+  const nomeV=v=>v.nome,lista=a=>a.length<=1?a.join(''):a.slice(0,-1).join(', ')+' e '+a[a.length-1];
+  const dBRc=s=>s.split('-').reverse().slice(0,2).join('/');
+  const fimSem=kk=>{const f=diasMes(kk);return[7,15,23,f]};
+  for(const lj of lojasVis()){const ativos=Object.values(S.vend).filter(v=>v.loja===lj&&v.situacao!=='Inativo'),ln=lojaNome(lj);
+    // 1. semana fechou
+    let kS=k,E=fimSem(k).filter(e=>e<dia).pop();if(!E){kS=kAnt;E=diasMes(kAnt)}
+    const temImp=ativos.some(v=>{const a=S.acomp[v.id+'_'+kS]||{};return(a.parciais&&a.parciais[E]!=null)||(a.vendasPer&&Object.keys(a.vendasPer).some(x=>+x.split('-')[1]===E))})||((S.mloja[lj+'_'+kS]||{}).outrasParciais||{})[E]!=null;
+    const nS=fimSem(kS).indexOf(E)+1;
+    if(ativos.length&&!temImp)add('prazo','alto',lj,`A ${nS}ª semana de ${ymNome(kS)} fechou no dia ${E}. Importe o relatório de vendas do dia 01 ao dia ${E}.`,'#metas');
+    // 2. metas do mês
+    if(ehNey()&&!Object.values(S.metas).some(m=>m.loja===lj&&m.ym===k))add('prazo','alto',lj,`As metas de ${ymNome(k)} ainda não foram importadas.`,'#metas');
+    // 6. atendimentos
+    const semAt=ativos.filter(v=>{const l=linha(v,kRef);return l.vendas>0&&l.at==null}).map(nomeV);
+    if(semAt.length)add('prazo','medio',lj,`Atendimentos de ${ymNome(kRef)} não lançados para ${lista(semAt)}. Sem eles não sai a conversão.`,'#mes');
+    // desempenho no mês de referência
+    const L=ativos.map(v=>({v,l:linha(v,kRef)})).filter(x=>x.l.meta>0&&x.l.vendas!=null);
+    const media=f=>{const xs=L.map(x=>f(x)).filter(n=>n!=null&&isFinite(n));return xs.length>=3?xs.reduce((s,n)=>s+n,0)/xs.length:null};
+    const mPct=media(x=>x.l.pct),mTk=media(x=>x.l.ticket),mQt=media(x=>x.l.fe),mCv=media(x=>x.l.conv);
+    for(const{v,l}of L){
+      if(mPct!=null&&l.pct<=mPct-LIM.pct)add('desemp','alto',lj,`${v.nome} está com ${P(l.pct)} da meta em ${ymNome(kRef)}, bem abaixo da média da filial (${P(mPct)}).`,'#mes');
+      if(mTk!=null&&l.ticket!=null&&l.ticket<=mTk*(1-LIM.ticket))add('desemp','medio',lj,`Ticket médio de ${v.nome} é ${R(l.ticket)}, ${P(1-l.ticket/mTk)} abaixo da média da filial (${R(mTk)}).`,'#mes');
+      if(mQt!=null&&l.fe!=null&&l.fe<=mQt*(1-LIM.qtd))add('desemp','medio',lj,`${v.nome} fez ${l.fe} vendas em ${ymNome(kRef)}, ${P(1-l.fe/mQt)} abaixo da média da filial (${Math.round(mQt)}).`,'#mes');
+      if(mCv!=null&&l.conv!=null&&l.conv<=mCv-LIM.conv)add('desemp','medio',lj,`Conversão de ${v.nome} é ${P(l.conv)}, abaixo da média da filial (${P(mCv)}).`,'#mes');
+      const a=l.a;if(a.bruta>0&&a.devol!=null&&Math.abs(a.devol)/a.bruta>LIM.devol)add('desemp','medio',lj,`${v.nome} teve ${P(Math.abs(a.devol)/a.bruta)} de devolução em ${ymNome(kRef)} (${R(Math.abs(a.devol))} de ${R(a.bruta)} vendidos).`,'#mes');
+      if(l.vendas>=l.meta)add('positivo','ok',lj,`${v.nome} já bateu a meta de ${ymNome(kRef)}: ${P(l.pct)}.`,'#mes')}
+    // 9. ritmo (mês atual)
+    for(const v of ativos){const l=linha(v,k);if(!(l.meta>0)||l.vendas==null)continue;const ate=l.a.vendasAte?+l.a.vendasAte.slice(8):dia-1;if(ate<5)continue;
+      const esp=ate/diasMes(k);if(l.pct<esp-LIM.ritmo)add('desemp','alto',lj,`${v.nome} está com ${P(l.pct)} da meta até o dia ${ate}. O esperado era perto de ${P(esp)}.`,'#mes')}
+    // 10/18. última semana fechada
+    for(const v of ativos){const ws=semanasDe(v,kS);if(!ws)continue;const w=ws.find(w=>w.ate===E||(w===ws[ws.length-1]&&E===diasMes(kS)));if(!w||w.real==null||w.ateDia<w.ate||!(w.meta>0))continue;
+      if(w.pct<LIM.semana)add('desemp','medio',lj,`${v.nome} fez ${P(w.pct)} da meta da ${w.n}ª semana de ${ymNome(kS)} (${R(w.real)} de ${R(w.meta)}).`,'#mes');
+      else if(w.pct>=1)add('positivo','ok',lj,`${v.nome} bateu a meta da ${w.n}ª semana de ${ymNome(kS)}: ${P(w.pct)}.`,'#mes')}
+    // 15/16. meses fechados
+    for(const v of ativos){const l1=linha(v,kAnt),l2=linha(v,addM(kAnt,-1)),l3=linha(v,addM(kAnt,-2));
+      if(l1.pct!=null&&l2.pct!=null&&l2.pct-l1.pct>=LIM.queda)add('desemp','medio',lj,`${v.nome} caiu de ${P(l2.pct)} para ${P(l1.pct)} da meta de ${ymNome(addM(kAnt,-1))} para ${ymNome(kAnt)}.`,'#relatorios');
+      if([l1,l2,l3].every(x=>x.res==='NÃO BATEU'))add('desemp','alto',lj,`${v.nome} está há 3 meses seguidos sem bater a meta (${ymNome(addM(kAnt,-2))} a ${ymNome(kAnt)}).`,'#relatorios')}
+    // 19. loja bateu
+    const tv=Object.values(S.vend).filter(v=>v.loja===lj).reduce((s,v)=>s+(linha(v,kRef).vendas||0),0)+outrasLoja(lj,kRef),ml=metaLoja(lj,kRef);
+    if(ml>0&&tv>=ml)add('positivo','ok',lj,`A ${ln} bateu a meta da loja em ${ymNome(kRef)}: ${R(tv)} de ${R(ml)} (${P(tv/ml)}).`,'#mes');
+    // 7. ata faltando
+    const lim3=new Date(Date.now()-LIM.ataDias*864e5).toISOString().slice(0,10);
+    const grupos={};for(const t of Object.values(S.trein)){const v=S.vend[t.vendedorId];if(!v||v.loja!==lj||!t.data)continue;grupos[t.grupo||t.id]=grupos[t.grupo||t.id]||t}
+    for(const t of Object.values(grupos)){const a=ataDoTreino(t);if(t.data<=lim3&&t.data>=addM(k,-2)+'-01'&&!(a&&a.arquivos&&a.arquivos.length))add('prazo','baixo',lj,`O treinamento "${t.tema||'sem tema'}" de ${dBR(t.data)} está sem ata anexada.`,'#treinamentos')}
+    for(const a of Object.values(S.atas))if(a.tipo==='reuniao'&&a.loja===lj&&a.data&&a.data<=lim3&&a.data>=addM(k,-2)+'-01'&&!(a.arquivos&&a.arquivos.length))add('prazo','baixo',lj,`A reunião "${a.titulo||'sem título'}" de ${dBR(a.data)} está sem ata anexada.`,'#reunioes');
+    // 8. efeito pronto
+    for(const t of Object.values(S.trein)){const v=S.vend[t.vendedorId];if(!v||v.loja!==lj||!t.data)continue;const kt=t.data.slice(0,7);if(k!==addM(kt,4))continue;const e=efeito(t);
+      if(e.txt&&e.txt!=='Aguardando dados'&&e.txt!=='—')add('prazo','baixo',lj,`Já dá para ver o efeito do treinamento "${t.tema||''}" de ${v.nome} (${dBR(t.data)}): ${e.txt.toLowerCase()}.`,'#treinamentos')}
+  }
+  // 3/4/5. conversas
+  for(const c of convVis()){const v=S.vend[c.vendedorId],fech=['Concluído','Cancelado'].includes(c.status),am=new Date(Date.now()+864e5).toISOString().slice(0,10);
+    if(!fech&&c.prazo&&c.prazo<hj)add('prazo','alto',v.loja,`Combinado atrasado com ${v.nome}: "${c.assunto||c.combinado||''}" (prazo ${dBR(c.prazo)}).`,'#conversas');
+    else if(!fech&&c.prazo&&c.prazo<=am)add('prazo','medio',v.loja,`Combinado com ${v.nome} vence ${c.prazo===hj?'hoje':'amanhã'}: "${c.assunto||c.combinado||''}".`,'#conversas');
+    if(c.dataRetorno&&c.dataRetorno<=hj&&!(c.resultado||'').trim()&&c.status!=='Cancelado')add('prazo','medio',v.loja,`Chegou a data de retorno da conversa com ${v.nome} (${dBR(c.dataRetorno)}): "${c.assunto||''}". Registre o resultado.`,'#conversas')}
+  const ord={alto:0,medio:1,baixo:2,ok:3};return out.sort((a,b)=>ord[a.nivel]-ord[b.nivel])}
+function telaAvisos(){const av=avisos(),varias=lojasVis().length>1;
+  const G=[['prazo','Prazos e rotina'],['desemp','Desempenho'],['positivo','Destaques']];
+  let h=`<div class="panel"><h2>Avisos</h2><p class="note">Atualizados sozinhos a cada vez que os dados mudam. Clique em "Abrir" para ir à aba do aviso.</p></div>`;
+  for(const[g,t]of G){const xs=av.filter(a=>a.grupo===g);h+=`<div class="panel"><h2>${t} <span class="note">(${xs.length})</span></h2>`;
+    h+=xs.length?`<ul class="avisos">${xs.map(a=>`<li class="av-${a.nivel}"><span>${varias?`<b>${esc(lojaNome(a.loja))}:</b> `:''}${esc(a.texto)}</span><a class="ghost sm btn" href="${a.link}">Abrir</a></li>`).join('')}</ul>`:'<p class="note">Nada por aqui.</p>';h+=`</div>`}
+  return h}
 
 /* ---------- telas ---------- */
 function telaMes(){
@@ -285,7 +354,7 @@ function parseVendas(lines){const txt=lines.join('\n'),out={loja:null,de:null,at
   const pe=txt.match(/Per[ií]odo:\s*(\d{2})\/(\d{2})\/(\d{4})\s*a\s*(\d{2})\/(\d{2})\/(\d{4})/i);if(pe){out.de=pe[3]+'-'+pe[2]+'-'+pe[1];out.ate=pe[6]+'-'+pe[5]+'-'+pe[4]}
   for(const l of lines){const m=l.match(/^0?(\d+)\s*\/\s*(\d+)\s+(.+?)\s+(-?[\d\.]+,\d{2})(?:\s+(-?[\d\.]+,\d{2})\s+(-?[\d\.]+,\d{2}))?(?:\s|$)/);if(!m)continue;
     const v=liq?m[6]:m[4];if(v==null)continue;const q=qtd?l.match(/\s(\d+)\s*$/):null;
-    out.linhas.push({lj:m[1],cod:m[2],nome:m[3].trim(),vendas:num(v),qtd:q?+q[1]:null})}
+    out.linhas.push({lj:m[1],cod:m[2],nome:m[3].trim(),vendas:num(v),qtd:q?+q[1]:null,bruta:liq?num(m[4]):null,devol:liq?num(m[5]):null})}
   out.temQtd=qtd&&out.linhas.some(l=>l.qtd!=null);
   return out}
 function linhasDe(items){const rows=[];for(const it of items){if(!it.str.trim())continue;let r=rows.find(r=>Math.abs(r.y-it.y)<3);if(!r){r={y:it.y,its:[]};rows.push(r)}r.its.push(it)}rows.sort((a,b)=>b.y-a.y);return rows.map(r=>r.its.sort((a,b)=>a.x-b.x).map(i=>i.str.trim()).join(' ').replace(/\s+/g,' '))}
@@ -330,7 +399,7 @@ async function gravarVendas(){if(impV.lojaPdf&&impV.lojaPdf!==impV.loja)return;c
     if(vid==='__novo'){vid=rid();l.liga=vid;await save('vend',vid,{nome:titulo(l.nome.split(' ')[0]),loja:impV.loja,situacao:'Ativo',nomeRelatorio:'',codigo:l.cod,admissao:'',obs:'Cadastrado pela importação de vendas'})}
     else{const v=S.vend[vid];if(v&&v.codigo!==l.cod)await save('vend',vid,{...v,codigo:l.cod})}
     const id=vid+'_'+k,a={...(S.acomp[id]||{}),loja:impV.loja};
-    if(d1===1){a.parciais={...(a.parciais||{}),[d2]:l.vendas};const mx=Math.max(...Object.keys(a.parciais).map(Number));if(d2>=mx){a.vendas=l.vendas;a.vendasAte=impV.ate;if(l.qtd!=null)a.fech=l.qtd}
+    if(d1===1){a.parciais={...(a.parciais||{}),[d2]:l.vendas};const mx=Math.max(...Object.keys(a.parciais).map(Number));if(d2>=mx){a.vendas=l.vendas;a.vendasAte=impV.ate;if(l.qtd!=null)a.fech=l.qtd;if(l.bruta!=null){a.bruta=l.bruta;a.devol=l.devol}}
       if(l.qtd!=null)a.qtdParciais={...(a.qtdParciais||{}),[d2]:l.qtd}}
     else{a.vendasPer={...(a.vendasPer||{}),[d1+'-'+d2]:l.vendas};if(l.qtd!=null)a.qtdPer={...(a.qtdPer||{}),[d1+'-'+d2]:l.qtd}}
     await save('acomp',id,a);n++;tot+=l.vendas}
@@ -483,7 +552,7 @@ function render(){if(papel&&route==='acessos'&&!ehNey())route='mes';header();con
   if(!papel){m.innerHTML=telaLogin(loginMsg);return}
   let banner='';
   if(route==='senha'){m.innerHTML=telaMinhaSenha();return}
-  const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos,atas:telaAtas,reunioes:telaReunioes}[route]||telaMes;
+  const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos,atas:telaAtas,reunioes:telaReunioes,avisos:telaAvisos}[route]||telaMes;
   m.innerHTML=banner+t();dados()}
 let loginMsg='';
 function dados(){if(route==='atas')listaAtas();if(route==='reunioes')listaReunioes();if(route==='mes')pintaMes();if(route==='metas')telaImport();if(route==='conversas')listaConversas();if(route==='treinamentos')listaTreinos()}

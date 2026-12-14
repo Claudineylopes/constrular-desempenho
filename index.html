@@ -261,10 +261,14 @@ function telaAvisos(){const av=avisos(),varias=lojasVis().length>1;
   const G=[['prazo','Prazos e rotina'],['desemp','Desempenho'],['positivo','Destaques']];
   let h=`<div class="panel"><h2>Avisos</h2><p class="note">Atualizados sozinhos a cada vez que os dados mudam. Clique em "Abrir" para ir à aba do aviso.</p></div>`;
   for(const[g,t]of G){const xs=av.filter(a=>a.grupo===g);h+=`<div class="panel"><h2>${t} <span class="note">(${xs.length})</span></h2>`;
-    h+=xs.length?`<ul class="avisos">${xs.map(a=>`<li class="av-${a.nivel}"><span>${varias?`<b>${esc(lojaNome(a.loja))}:</b> `:''}${esc(a.texto)}</span><a class="ghost sm btn" href="${a.link}">Abrir</a></li>`).join('')}</ul>`:'<p class="note">Nada por aqui.</p>';h+=`</div>`}
+    h+=xs.length?`<ul class="avisos">${xs.map(a=>`<li class="av-${a.nivel}"><span>${varias?`<b>${esc(lojaNome(a.loja))}:</b> `:''}${esc(a.texto)}</span><a class="ghost sm btn" href="${a.link}" data-av="${av.indexOf(a)}">Abrir</a></li>`).join('')}</ul>`:'<p class="note">Nada por aqui.</p>';h+=`</div>`}
   return h}
 
 let ltLista=[],ltI=0,ltTimer=null;
+function abrirAviso(a,e){if(!a)return;e&&e.preventDefault();
+  if((ehNey()||ehGeral())&&verComo==='ney'&&a.loja&&lojasVis().length>1)fLoja=a.loja;
+  const r=a.link.slice(1);if(location.hash.slice(1)===r){route=r;render();}else location.hash=r;
+  setTimeout(()=>{const m=$('#main');m&&m.scrollIntoView({behavior:'smooth'})},50)}
 function letreiro(){const el=$('#letreiro');if(!papel){el.classList.add('hidden');return}
   ltLista=avisos();if(!ltLista.length){el.classList.remove('hidden');el.className='';$('#ltTit').textContent='Avisos';$('#ltTxt').textContent='Tudo em dia. Nenhum aviso agora.';$('#ltPos').textContent='';return}
   el.classList.remove('hidden');if(ltI>=ltLista.length)ltI=0;mostraLt();if(!ltTimer)ltTimer=setInterval(()=>{if(!ltLista.length)return;ltI=(ltI+1)%ltLista.length;const t=$('#ltTxt');t.style.opacity=0;setTimeout(()=>{mostraLt();t.style.opacity=1},400)},6000)}
@@ -579,6 +583,8 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!editando()&&!
 
 /* ---------- eventos ---------- */
 $('#fMes').onchange=e=>{mes=+e.target.value;render()};$('#fAno').onchange=e=>{ano=+e.target.value;render()};
+$('#letreiro').addEventListener('click',e=>{if(ltLista.length)abrirAviso(ltLista[ltI],e)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-av]');if(b)abrirAviso(avisos()[+b.dataset.av],e)});
 $('#fLoja').onchange=e=>{fLoja=e.target.value;render()};$('#verComo').onchange=e=>{verComo=e.target.value;fLoja='';render()};
 window.addEventListener('hashchange',()=>{route=location.hash.slice(1)||'mes';sujos.clear();editConv=editTrein=null;confirmDel=null;render();scrollTo(0,0)});
 const M=$('#main');

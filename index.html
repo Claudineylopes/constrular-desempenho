@@ -39,6 +39,17 @@ nav a.on{background:var(--bg);color:var(--ink)}
 #letreiro.hidden{display:none}#letreiro b{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#ffca01}#letreiro span{font-size:13.5px;line-height:1.35;transition:opacity .4s}#letreiro small{font-size:12px;color:#ffe3e0}
 #letreiro.alto{border-left-color:#fff}#letreiro.ok{border-left-color:#7be0a6}
 @media print{#letreiro{display:none!important}}
+#relTri{display:none}
+.tri{font-size:12px;color:#161412}.tri .pg{page-break-after:always;break-after:page}.tri .pg:last-child{page-break-after:auto;break-after:auto}
+.tri .cab{display:flex;align-items:center;gap:14px;border-bottom:3px solid #da251c;padding-bottom:8px;margin-bottom:14px}.tri .cab img{height:54px}.tri .cab b{font-size:19px;display:block}.tri .cab span{color:#555}
+.tri h2{font-size:17px;margin:4px 0 10px;color:#8e2929}.tri h3{font-size:14px;margin:14px 0 6px}
+.tri .ks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.tri .k{border:1px solid #ddd;border-radius:6px;padding:8px 10px}.tri .k b{display:block;font-size:16px}.tri .k span{color:#555;font-size:11px}
+.tri .k.ok b{color:#1f7a45}.tri .k.no b{color:#b51b14}
+.tri table{width:100%;border-collapse:collapse;margin-top:6px}.tri th,.tri td{border-bottom:1px solid #e3e3e3;padding:5px 6px;text-align:left}.tri th{background:#f6f1ef;font-size:11px}.tri .n{text-align:right}
+.tri .vd{border:1px solid #e0d6d3;border-radius:8px;padding:10px 12px;margin-bottom:12px;break-inside:avoid;page-break-inside:avoid}.tri .vd .ks{grid-template-columns:repeat(6,1fr)}.tri .vd .k b{font-size:13.5px}
+.tri .graf{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.tri .leg{font-size:11px;color:#555}.tri .leg i{display:inline-block;width:10px;height:10px;margin:0 4px 0 10px;vertical-align:-1px}
+.tri .ok{color:#1f7a45;font-weight:700}.tri .no{color:#b51b14;font-weight:700}
+@media print{body.imprTri>*:not(#relTri){display:none!important}body.imprTri #relTri{display:block}}
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:#ffca01;color:#161412;font-size:12px;font-weight:700;text-align:center;line-height:20px}
 .avisos{list-style:none;margin:0;padding:0;display:grid;gap:8px}.avisos li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:6px;background:var(--soft);border-left:4px solid var(--line)}
 .avisos .avbts{display:flex;gap:6px;flex:none}.avjust{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.avjust input{flex:1 1 260px}.avjust select{flex:0 1 220px}
@@ -112,6 +123,7 @@ tr.loja td{background:var(--soft);font-weight:700;border-bottom:2px solid var(--
   <nav id="nav"></nav>
 </header>
 <div class="printhead" id="printhead"></div>
+<div id="relTri" class="tri"></div>
 <main id="main"><p class="note">Carregando…</p></main>
 <script src="supabase.js"></script>
 <script>
@@ -508,8 +520,47 @@ function resumoAno(){const ks=MES.map((_,i)=>ym(ano,i+1));const rows=vendVis(1).
   return{v,vs,ms,mt,ating:ms>0?vsM/ms:null,cm,bat,at,fe,conv:at>0?fe/at:null,ticket:feT>0?vsT/feT:null,fech:feT,media:mv?vs/mv:null,nconv:cv.length,abertos:Object.values(S.conv).filter(c=>c.vendedorId===v.id&&!['Concluído','Cancelado'].includes(c.status)).length,atras:Object.values(S.conv).filter(c=>c.vendedorId===v.id&&situacao(c)==='ATRASADO').length,ntr:Object.values(S.trein).filter(t=>t.vendedorId===v.id&&(t.data||'').startsWith(ano)).length}});
   const ord=rows.filter(r=>r.ating!=null).sort((a,b)=>b.ating-a.ating);rows.forEach(r=>r.rank=r.ating==null?null:ord.indexOf(r)+1);rows.sort((a,b)=>(a.rank??99)-(b.rank??99));return rows}
 function porMes(lojas){return MES.map((nm,i)=>{const k=ym(ano,i+1);let tm=lojas.reduce((s,lj)=>s+metaLoja(lj,k),0),tv=0,bat=0,at=0,fe=0;for(const v of Object.values(S.vend).filter(v=>lojas.includes(v.loja))){const l=linha(v,k);if(l.vendas!=null)tv+=l.vendas;if(l.meta>0){if(l.res==='BATEU')bat++}if(l.at>0){at+=l.at;fe+=l.fe||0}}tv+=lojas.reduce((s,lj)=>s+outrasLoja(lj,k),0);return{nm,tm,tv,pct:tm>0&&tv>0?tv/tm:null,bat,at,conv:at>0?fe/at:null}})}
+/* ---------- relatório trimestral ---------- */
+let triQ=Math.floor((new Date().getMonth())/3)+1,triLoja='';
+function barras(meses,w=420,h=170){const mx=Math.max(1,...meses.flatMap(m=>[m.meta||0,m.venda||0]))*1.1,bw=(w-40)/meses.length,y=v=>h-22-(v/mx)*(h-40);
+  let g=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="10">`;
+  for(let i=0;i<=4;i++){const v=mx/1.1*i/4,yy=y(v);g+=`<line x1="34" x2="${w}" y1="${yy}" y2="${yy}" stroke="#eee"/><text x="30" y="${yy+3}" text-anchor="end" fill="#888">${v>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':Math.round(v/1e3)+' mil'}</text>`}
+  meses.forEach((m,i)=>{const x=40+i*bw,b=bw*.3;
+    if(m.meta)g+=`<rect x="${x+bw*.15}" y="${y(m.meta)}" width="${b}" height="${h-22-y(m.meta)}" fill="#c9c2bf"/>`;
+    if(m.venda)g+=`<rect x="${x+bw*.15+b+4}" y="${y(m.venda)}" width="${b}" height="${h-22-y(m.venda)}" fill="${m.meta&&m.venda>=m.meta?'#1f7a45':'#da251c'}"/><text x="${x+bw*.15+b*1.5+4}" y="${y(m.venda)-4}" text-anchor="middle" fill="#333">${m.meta?P(m.venda/m.meta):''}</text>`;
+    g+=`<text x="${x+bw/2}" y="${h-6}" text-anchor="middle" fill="#333">${esc(m.nm)}</text>`});
+  return g+`</svg>`}
+const LEG=`<div class="leg"><i style="background:#c9c2bf"></i>Meta<i style="background:#da251c"></i>Venda abaixo da meta<i style="background:#1f7a45"></i>Bateu a meta</div>`;
+function dadosTri(lj,a,q){const ks=[1,2,3].map(i=>ym(a,(q-1)*3+i));
+  const vs=Object.values(S.vend).filter(v=>v.loja===lj).map(v=>{const ms=ks.map(k=>({k,nm:MES[+k.slice(5)-1].slice(0,3),...linha(v,k)}));
+    const meta=ms.reduce((s,m)=>s+(m.meta||0),0),venda=ms.reduce((s,m)=>s+(m.vendas||0),0),fe=ms.reduce((s,m)=>s+(m.fe||0),0),at=ms.reduce((s,m)=>s+(m.at||0),0),feA=ms.reduce((s,m)=>s+(m.at>0?m.fe||0:0),0),vT=ms.reduce((s,m)=>s+(m.fe>0?m.vendas||0:0),0);
+    return{v,ms,meta,venda,pct:meta>0?venda/meta:null,bat:ms.filter(m=>m.res==='BATEU').length,cm:ms.filter(m=>m.meta>0).length,fe,at,vT,ticket:fe>0?vT/fe:null,conv:at>0?feA/at:null}}).filter(x=>x.meta>0||x.venda>0);
+  vs.sort((x,y)=>(y.pct??-1)-(x.pct??-1));
+  const ms=ks.map(k=>{const meta=metaLoja(lj,k),venda=vs.reduce((s,x)=>s+(x.ms.find(m=>m.k===k).vendas||0),0)+outrasLoja(lj,k);return{k,nm:MES[+k.slice(5)-1].slice(0,3),meta,venda}});
+  const meta=ms.reduce((s,m)=>s+m.meta,0),venda=ms.reduce((s,m)=>s+m.venda,0),fe=vs.reduce((s,x)=>s+x.fe,0),at=vs.reduce((s,x)=>s+x.at,0),feA=vs.reduce((s,x)=>s+x.ms.reduce((t,m)=>t+(m.at>0?m.fe||0:0),0),0);
+  return{ks,vs,ms,meta,venda,pct:meta>0?venda/meta:null,mesesBat:ms.filter(m=>m.meta>0&&m.venda>=m.meta).length,vendBat:vs.reduce((s,x)=>s+x.bat,0),vendMeses:vs.reduce((s,x)=>s+x.cm,0),fe,at,ticket:fe>0?vs.reduce((t,x)=>t+x.vT,0)/fe:null,conv:at>0?feA/at:null}}
+function htmlTri(lj,a,q){const d=dadosTri(lj,a,q),per=`${q}º trimestre de ${a} (${MES[(q-1)*3]} a ${MES[(q-1)*3+2]})`,hj=new Date().toLocaleDateString('pt-BR');
+  const cab=t=>`<div class="cab"><img src="logo.png" alt="Constrular"><div><b>${t}</b><span>${esc(lojaNome(lj))} · ${per} · gerado em ${hj}</span></div></div>`;
+  const k=(v,t,c='')=>`<div class="k ${c}"><b>${v}</b><span>${t}</span></div>`,cor=p=>p==null?'':p>=1?'ok':'no';
+  const semAt='<span title="Ninguém lançou atendimentos">—</span>';
+  let h=`<div class="pg">${cab('Relatório trimestral da loja')}<h2>${esc(lojaNome(lj))}</h2>
+  <div class="ks">${k(R(d.meta),'Meta da loja no trimestre')}${k(R(d.venda),'Vendido no trimestre')}${k(P(d.pct),'% da meta da loja',cor(d.pct))}${k(d.mesesBat+' de 3','Meses em que a loja bateu')}
+  ${k(d.vendBat+' de '+d.vendMeses,'Metas batidas pelos vendedores (vendedor × mês)')}${k(R(d.ticket),'Ticket médio')}${k(d.fe||'—','Vendas fechadas')}${k(d.at||semAt,'Atendimentos'+(d.at?' · conversão '+P(d.conv):''))}</div>
+  <h3>Meta × venda da loja por mês</h3><div class="graf">${barras(d.ms,460,190)}</div>${LEG}
+  <h3>Ranking dos vendedores no trimestre</h3><table><thead><tr><th>#</th><th>Vendedor</th><th class="n">Meta</th><th class="n">Vendas</th><th class="n">% meta</th><th class="n">Meses batidos</th><th class="n">Vendas fechadas</th><th class="n">Ticket médio</th><th class="n">Atendim.</th></tr></thead><tbody>
+  ${d.vs.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.v.nome)}</b>${x.v.situacao==='Inativo'?' (inativo)':''}</td><td class="n">${R(x.meta)}</td><td class="n">${R(x.venda)}</td><td class="n ${cor(x.pct)}">${P(x.pct)}</td><td class="n">${x.bat} de ${x.cm}</td><td class="n">${x.fe||'—'}</td><td class="n">${R(x.ticket)}</td><td class="n">${x.at||'—'}</td></tr>`).join('')||'<tr><td colspan="9">Sem dados no trimestre.</td></tr>'}</tbody></table>
+  <h3>Mês a mês da loja</h3><table><thead><tr><th>Mês</th><th class="n">Meta da loja</th><th class="n">Vendas</th><th class="n">% meta</th></tr></thead><tbody>${d.ms.map(m=>`<tr><td>${MES[+m.k.slice(5)-1]}</td><td class="n">${R(m.meta)}</td><td class="n">${R(m.venda)}</td><td class="n ${cor(m.meta?m.venda/m.meta:null)}">${P(m.meta?m.venda/m.meta:null)}</td></tr>`).join('')}</tbody></table></div>`;
+  h+=`<div class="pg">${cab('Relatório trimestral por vendedor')}`+d.vs.map(x=>`<div class="vd"><h2>${esc(x.v.nome)}</h2>
+    <div class="ks">${k(R(x.meta),'Meta')}${k(R(x.venda),'Vendas')}${k(P(x.pct),'% da meta',cor(x.pct))}${k(x.bat+' de '+x.cm,'Meses batidos')}${k(R(x.ticket),'Ticket médio')}${k(x.at?x.at+' · '+P(x.conv):semAt,'Atendimentos · conversão')}</div>
+    <div class="graf">${barras(x.ms.map(m=>({nm:m.nm,meta:m.meta,venda:m.vendas})),330,150)}<table style="flex:1;min-width:280px"><thead><tr><th>Mês</th><th class="n">Meta</th><th class="n">Vendas</th><th class="n">%</th><th class="n">Fechadas</th><th class="n">Ticket</th></tr></thead><tbody>${x.ms.map(m=>`<tr><td>${m.nm}</td><td class="n">${R(m.meta)}</td><td class="n">${R(m.vendas)}</td><td class="n ${cor(m.pct)}">${P(m.pct)}</td><td class="n">${m.fe??'—'}</td><td class="n">${R(m.ticket)}</td></tr>`).join('')}</tbody></table></div></div>`).join('')+`${LEG}</div>`;
+  return h}
+function gerarTri(){const lj=$('#triLoja').value,q=+$('#triQ').value;triLoja=lj;triQ=q;$('#relTri').innerHTML=htmlTri(lj,ano,q);document.body.classList.add('imprTri');
+  const ant=document.title;document.title=`Relatorio ${q}tri ${ano} - ${lojaNome(lj)}`;setTimeout(()=>{print();document.title=ant;document.body.classList.remove('imprTri')},300)}
 function telaRel(){const rows=resumoAno(),lv=lojasVis();
-  let h=`<div class="panel"><div class="hd" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center"><h2 style="margin:0">Resumo anual ${ano}${lv.length===1?' · '+esc(lojaNome(lv[0])):''}</h2><button class="ghost sm noprint" data-act="copiar">Copiar relatório em texto</button></div>
+  let h=`<div class="panel noprint"><h2>Relatório trimestral (PDF)</h2><p class="note">Gera um PDF da loja e de cada vendedor com meta, vendas, % da meta, meses batidos, ticket médio, vendas fechadas e atendimentos, com gráficos. Na janela que abrir, escolha "Salvar como PDF".</p>
+  <div class="ctlrel" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label>Trimestre<select id="triQ">${[1,2,3,4].map(q=>`<option value="${q}" ${q===triQ?'selected':''}>${q}º trimestre (${MES[(q-1)*3].slice(0,3)}–${MES[(q-1)*3+2].slice(0,3)}) ${ano}</option>`).join('')}</select></label>
+  <label>Loja<select id="triLoja">${lv.map(l=>`<option value="${esc(l)}" ${l===triLoja?'selected':''}>${esc(lojaNome(l))}</option>`).join('')}</select></label><button type="button" id="btTri">Gerar PDF</button></div></div>`;
+  h+=`<div class="panel"><div class="hd" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center"><h2 style="margin:0">Resumo anual ${ano}${lv.length===1?' · '+esc(lojaNome(lv[0])):''}</h2><button class="ghost sm noprint" data-act="copiar">Copiar relatório em texto</button></div>
   <p class="note">Ranking pelo atingimento anual (vendas ÷ metas, só meses com meta e venda lançada).</p><div class="scroll"><table class="stack"><thead><tr><th class="n">#</th><th>Vendedor</th>${lv.length>1?'<th>Loja</th>':''}<th class="n">Vendas</th><th class="n">Metas</th><th class="n">Atingimento</th><th class="n">Bateu</th><th class="n">Atendim.</th><th class="n">Conversão</th><th class="n">Ticket</th><th class="n">Média/mês</th><th class="n">Conversas</th><th class="n">Em aberto</th><th class="n">Atrasados</th><th class="n">Treinos</th></tr></thead><tbody>`+
   rows.map(r=>`<tr><td class="n">${r.rank??'—'}</td><td><b>${esc(r.v.nome)}</b>${r.v.situacao==='Inativo'?' <span class="note">(inativo)</span>':''}</td>${lv.length>1?`<td class="nw">${esc(lojaNome(r.v.loja))}</td>`:''}<td class="n">${R(r.vs)}</td><td class="n">${R(r.mt)}</td><td class="n">${P(r.ating)}</td><td class="n">${r.bat} de ${r.cm}</td><td class="n">${r.at||'—'}</td><td class="n">${P(r.conv)}</td><td class="n">${R(r.ticket)}</td><td class="n">${R(r.media)}</td><td class="n">${r.nconv}</td><td class="n">${r.abertos}</td><td class="n" style="${r.atras?'color:var(--brick);font-weight:700':''}">${r.atras}</td><td class="n">${r.ntr}</td></tr>`).join('')+`</tbody></table></div></div>`;
   const pm=porMes(lv);h+=`<div class="panel"><h2>Mês a mês ${ano}</h2><div class="scroll"><table class="stack"><thead><tr><th>Mês</th><th class="n">Meta da loja</th><th class="n">Vendas</th><th style="min-width:160px">% da meta da loja</th><th class="n">Bateram</th><th class="n">Atendimentos</th><th class="n">Conversão</th></tr></thead><tbody>`+pm.map(m=>`<tr><td>${m.nm}</td><td class="n">${m.tm?R(m.tm):'—'}</td><td class="n">${m.tv?R(m.tv):'—'}</td><td>${m.pct==null?'—':P(m.pct)+`<div class="bar"><i class="${m.pct>=1?'ok':'no'}" style="width:${Math.min(100,m.pct*100)}%"></i></div>`}</td><td class="n">${m.tm?m.bat:'—'}</td><td class="n">${m.at||'—'}</td><td class="n">${P(m.conv)}</td></tr>`).join('')+`</tbody></table></div></div>`;
@@ -700,6 +751,7 @@ window.addEventListener('focus',atualizar);setInterval(atualizar,120000);
 function cabImpressao(){const r=(ROTAS.find(x=>x[0]===route)||ROTAS[0])[1];const ls=lojasVis().map(lojaNome).join(', ');const d=new Date();
   $('#printhead').innerHTML=`<img src="logo.png" alt="Constrular"><div><b>Constrular · ${esc(r)}</b><span>${esc(ls||'')} · ${esc(MES[mes-1])} de ${ano} · impresso em ${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}${perfil?' por '+esc(perfil.nome):''}</span></div>`}
 addEventListener('beforeprint',cabImpressao);
+document.addEventListener('click',e=>{if(e.target.id==='btTri')gerarTri()});
 $('#btImprimir').onclick=()=>{cabImpressao();print()};
 $('#btSair').onclick=async()=>{await sb.auth.signOut();papel=null;perfil=null;for(const k of Object.keys(COLS))S[k]={};S.usuarios=[];render()};
 $('#btSenha').onclick=()=>{location.hash='#senha'};

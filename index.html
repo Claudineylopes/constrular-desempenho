@@ -554,12 +554,28 @@ function htmlTri(lj,a,q){const d=dadosTri(lj,a,q),per=`${q}º trimestre de ${a} 
     <div class="ks">${k(R(x.meta),'Meta')}${k(R(x.venda),'Vendas')}${k(P(x.pct),'% da meta',cor(x.pct))}${k(x.bat+' de '+x.cm,'Meses batidos')}${k(R(x.ticket),'Ticket médio')}${k(x.at?x.at+' · '+P(x.conv):semAt,'Atendimentos · conversão')}</div>
     <div class="graf">${barras(x.ms.map(m=>({nm:m.nm,meta:m.meta,venda:m.vendas})),330,150)}<table style="flex:1;min-width:280px"><thead><tr><th>Mês</th><th class="n">Meta</th><th class="n">Vendas</th><th class="n">%</th><th class="n">Fechadas</th><th class="n">Ticket</th></tr></thead><tbody>${x.ms.map(m=>`<tr><td>${m.nm}</td><td class="n">${R(m.meta)}</td><td class="n">${R(m.vendas)}</td><td class="n ${cor(m.pct)}">${P(m.pct)}</td><td class="n">${m.fe??'—'}</td><td class="n">${R(m.ticket)}</td></tr>`).join('')}</tbody></table></div></div>`).join('')+`${LEG}</div>`;
   return h}
-function gerarTri(){const lj=$('#triLoja').value,q=+$('#triQ').value;triLoja=lj;triQ=q;$('#relTri').innerHTML=htmlTri(lj,ano,q);document.body.classList.add('imprTri');
-  const ant=document.title;document.title=`Relatorio ${q}tri ${ano} - ${lojaNome(lj)}`;setTimeout(()=>{print();document.title=ant;document.body.classList.remove('imprTri')},300)}
+const carregaJs=src=>new Promise((ok,err)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>err(new Error('não carregou '+src));document.head.appendChild(e)});
+async function gerarTri(){const lj=$('#triLoja').value,q=+$('#triQ').value;triLoja=lj;triQ=q;const bt=$('#btTri'),msg=$('#triMsg');
+  const w=window.open('','_blank');if(w)w.document.write('<p style="font-family:sans-serif;padding:20px">Gerando o PDF…</p>');
+  bt.disabled=true;msg.textContent='Gerando o PDF…';
+  try{await carregaJs('html2canvas.min.js');await carregaJs('jspdf.min.js');
+    const box=document.createElement('div');box.className='tri';box.style.cssText='position:fixed;left:-10000px;top:0;width:760px;background:#fff;padding:0';box.innerHTML=htmlTri(lj,ano,q);document.body.appendChild(box);
+    await Promise.all([...box.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r})));
+    const blocos=[];for(const pg of box.querySelectorAll('.pg')){const filhos=[...pg.children];if(pg.querySelector('.vd')){blocos.push({el:filhos[0],nova:true});filhos.slice(1).forEach(el=>blocos.push({el}))}else blocos.push({el:pg,nova:true})}
+    const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),M=12,W=210-2*M,H=297-2*M;let y=M,prim=true;
+    for(const b of blocos){const c=await html2canvas(b.el,{scale:2,backgroundColor:'#fff',useCORS:true});const h=c.height*W/c.width;
+      if(!prim&&(b.nova||y+h>M+H)){doc.addPage();y=M}prim=false;
+      doc.addImage(c.toDataURL('image/jpeg',.92),'JPEG',M,y,W,Math.min(h,H));y+=h+3}
+    box.remove();const nome=`Relatorio-${q}tri-${ano}-${lojaNome(lj).replace(/[^\wÀ-ú]+/g,'-')}.pdf`;doc.setProperties({title:nome});
+    const url=URL.createObjectURL(doc.output('blob'));
+    if(w)w.location.href=url;else{const a=document.createElement('a');a.href=url;a.download=nome;a.click()}
+    msg.innerHTML=`PDF pronto. Se não abriu, <a href="${url}" download="${esc(nome)}">clique aqui para baixar</a>.`}
+  catch(e){if(w)w.close();msg.textContent='Não foi possível gerar o PDF: '+(e.message||e)}
+  bt.disabled=false}
 function telaRel(){const rows=resumoAno(),lv=lojasVis();
-  let h=`<div class="panel noprint"><h2>Relatório trimestral (PDF)</h2><p class="note">Gera um PDF da loja e de cada vendedor com meta, vendas, % da meta, meses batidos, ticket médio, vendas fechadas e atendimentos, com gráficos. Na janela que abrir, escolha "Salvar como PDF".</p>
+  let h=`<div class="panel noprint"><h2>Relatório trimestral (PDF)</h2><p class="note">Gera um PDF da loja e de cada vendedor com meta, vendas, % da meta, meses batidos, ticket médio, vendas fechadas e atendimentos, com gráficos. O PDF abre numa nova aba, onde você pode imprimir ou baixar.</p>
   <div class="ctlrel" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label>Trimestre<select id="triQ">${[1,2,3,4].map(q=>`<option value="${q}" ${q===triQ?'selected':''}>${q}º trimestre (${MES[(q-1)*3].slice(0,3)}–${MES[(q-1)*3+2].slice(0,3)}) ${ano}</option>`).join('')}</select></label>
-  <label>Loja<select id="triLoja">${lv.map(l=>`<option value="${esc(l)}" ${l===triLoja?'selected':''}>${esc(lojaNome(l))}</option>`).join('')}</select></label><button type="button" id="btTri">Gerar PDF</button></div></div>`;
+  <label>Loja<select id="triLoja">${lv.map(l=>`<option value="${esc(l)}" ${l===triLoja?'selected':''}>${esc(lojaNome(l))}</option>`).join('')}</select></label><button type="button" id="btTri">Gerar PDF</button><span class="note" id="triMsg"></span></div></div>`;
   h+=`<div class="panel"><div class="hd" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center"><h2 style="margin:0">Resumo anual ${ano}${lv.length===1?' · '+esc(lojaNome(lv[0])):''}</h2><button class="ghost sm noprint" data-act="copiar">Copiar relatório em texto</button></div>
   <p class="note">Ranking pelo atingimento anual (vendas ÷ metas, só meses com meta e venda lançada).</p><div class="scroll"><table class="stack"><thead><tr><th class="n">#</th><th>Vendedor</th>${lv.length>1?'<th>Loja</th>':''}<th class="n">Vendas</th><th class="n">Metas</th><th class="n">Atingimento</th><th class="n">Bateu</th><th class="n">Atendim.</th><th class="n">Conversão</th><th class="n">Ticket</th><th class="n">Média/mês</th><th class="n">Conversas</th><th class="n">Em aberto</th><th class="n">Atrasados</th><th class="n">Treinos</th></tr></thead><tbody>`+
   rows.map(r=>`<tr><td class="n">${r.rank??'—'}</td><td><b>${esc(r.v.nome)}</b>${r.v.situacao==='Inativo'?' <span class="note">(inativo)</span>':''}</td>${lv.length>1?`<td class="nw">${esc(lojaNome(r.v.loja))}</td>`:''}<td class="n">${R(r.vs)}</td><td class="n">${R(r.mt)}</td><td class="n">${P(r.ating)}</td><td class="n">${r.bat} de ${r.cm}</td><td class="n">${r.at||'—'}</td><td class="n">${P(r.conv)}</td><td class="n">${R(r.ticket)}</td><td class="n">${R(r.media)}</td><td class="n">${r.nconv}</td><td class="n">${r.abertos}</td><td class="n" style="${r.atras?'color:var(--brick);font-weight:700':''}">${r.atras}</td><td class="n">${r.ntr}</td></tr>`).join('')+`</tbody></table></div></div>`;

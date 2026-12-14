@@ -201,7 +201,7 @@ function header(){
 }
 
 /* ---------- avisos ---------- */
-const LIM={ritmo:.15,semana:.8,pct:.20,ticket:.25,qtd:.30,conv:.10,queda:.20,devol:.05,ataDias:3};
+const LIM={ritmo:.15,semana:.8,pct:.20,ticket:.25,qtd:.30,conv:.10,queda:.20,devol:.05,ataDias:3,avAtend:false,avConv:false};
 function avisos(){const out=[],hj=hoje(),k=hj.slice(0,7),dia=+hj.slice(8),kAnt=addM(k,-1),kRef=dia>=8?k:kAnt;
   const add=(grupo,nivel,loja,texto,link)=>out.push({grupo,nivel,loja,texto,link});
   const nomeV=v=>v.nome,lista=a=>a.length<=1?a.join(''):a.slice(0,-1).join(', ')+' e '+a[a.length-1];
@@ -217,7 +217,7 @@ function avisos(){const out=[],hj=hoje(),k=hj.slice(0,7),dia=+hj.slice(8),kAnt=a
     if(ehNey()&&!Object.values(S.metas).some(m=>m.loja===lj&&m.ym===k))add('prazo','alto',lj,`As metas de ${ymNome(k)} ainda não foram importadas.`,'#metas');
     // 6. atendimentos
     const semAt=ativos.filter(v=>{const l=linha(v,kRef);return l.vendas>0&&l.at==null}).map(nomeV);
-    if(semAt.length)add('prazo','medio',lj,`Atendimentos de ${ymNome(kRef)} não lançados para ${lista(semAt)}. Sem eles não sai a conversão.`,'#mes');
+    if(LIM.avAtend&&semAt.length)add('prazo','medio',lj,`Atendimentos de ${ymNome(kRef)} não lançados para ${lista(semAt)}. Sem eles não sai a conversão.`,'#mes');
     // desempenho no mês de referência
     const L=ativos.map(v=>({v,l:linha(v,kRef)})).filter(x=>x.l.meta>0&&x.l.vendas!=null);
     const media=f=>{const xs=L.map(x=>f(x)).filter(n=>n!=null&&isFinite(n));return xs.length>=3?xs.reduce((s,n)=>s+n,0)/xs.length:null};
@@ -226,7 +226,7 @@ function avisos(){const out=[],hj=hoje(),k=hj.slice(0,7),dia=+hj.slice(8),kAnt=a
       if(mPct!=null&&l.pct<=mPct-LIM.pct)add('desemp','alto',lj,`${v.nome} está com ${P(l.pct)} da meta em ${ymNome(kRef)}, bem abaixo da média da filial (${P(mPct)}).`,'#mes');
       if(mTk!=null&&l.ticket!=null&&l.ticket<=mTk*(1-LIM.ticket))add('desemp','medio',lj,`Ticket médio de ${v.nome} é ${R(l.ticket)}, ${P(1-l.ticket/mTk)} abaixo da média da filial (${R(mTk)}).`,'#mes');
       if(mQt!=null&&l.fe!=null&&l.fe<=mQt*(1-LIM.qtd))add('desemp','medio',lj,`${v.nome} fez ${l.fe} vendas em ${ymNome(kRef)}, ${P(1-l.fe/mQt)} abaixo da média da filial (${Math.round(mQt)}).`,'#mes');
-      if(mCv!=null&&l.conv!=null&&l.conv<=mCv-LIM.conv)add('desemp','medio',lj,`Conversão de ${v.nome} é ${P(l.conv)}, abaixo da média da filial (${P(mCv)}).`,'#mes');
+      if(LIM.avConv&&mCv!=null&&l.conv!=null&&l.conv<=mCv-LIM.conv)add('desemp','medio',lj,`Conversão de ${v.nome} é ${P(l.conv)}, abaixo da média da filial (${P(mCv)}).`,'#mes');
       const a=l.a;if(a.bruta>0&&a.devol!=null&&Math.abs(a.devol)/a.bruta>LIM.devol)add('desemp','medio',lj,`${v.nome} teve ${P(Math.abs(a.devol)/a.bruta)} de devolução em ${ymNome(kRef)} (${R(Math.abs(a.devol))} de ${R(a.bruta)} vendidos).`,'#mes');
       if(l.vendas>=l.meta)add('positivo','ok',lj,`${v.nome} já bateu a meta de ${ymNome(kRef)}: ${P(l.pct)}.`,'#mes')}
     // 9. ritmo (mês atual)
@@ -608,12 +608,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-av]'
   const c=e.target.closest('[data-avci]');if(c){avAberto=+c.dataset.avci;render();setTimeout(()=>{const i=$('#avJust');i&&i.focus()},30);return}
   if(e.target.closest('[data-avcan]')){avAberto=null;return render()}
   const o=e.target.closest('[data-avok]');if(o){const t=($('#avJust').value||'').trim();if(t.length<5){aviso('Escreva o que vai ser feito.');return}
-    const a=avisos()[+o.dataset.avok],ac=$('#avAcao').value;avAberto=null;await avMarca(a,t,ac);
-    if(ac==='outra')return render();
-    const vd=avVend(a);rascunho={rota:ac==='conv'?'conversas':'treinamentos',vid:vd?vd.id:'',just:t,texto:a.texto};
+    const a=avisos()[+o.dataset.avok],ac=$('#avAcao').value;avAberto=null;
+    if(ac==='outra'){await avMarca(a,t,ac);return render()}
+    const vd=avVend(a);rascunho={rota:ac==='conv'?'conversas':'treinamentos',vid:vd?vd.id:'',just:t,texto:a.texto,av:{grupo:a.grupo,loja:a.loja,texto:a.texto},acao:ac};
     if(ac==='conv')editConv=null;else editTrein=null;
     if(location.hash.slice(1)===rascunho.rota)render();else location.hash=rascunho.rota;
-    aviso(ac==='conv'?'Registre a conversa. Já deixei o vendedor e o assunto preenchidos.':'Registre o treinamento. Já deixei o tema e o vendedor preenchidos.')}});
+    aviso(ac==='conv'?'Registre a conversa. Já deixei o vendedor e o assunto preenchidos. O aviso sai da lista quando você salvar.':'Registre o treinamento. Já deixei o tema e o vendedor preenchidos. O aviso sai da lista quando você salvar.')}});
 $('#fLoja').onchange=e=>{fLoja=e.target.value;render()};$('#verComo').onchange=e=>{verComo=e.target.value;fLoja='';render()};
 window.addEventListener('hashchange',()=>{route=location.hash.slice(1)||'mes';if(rascunho&&rascunho.rota!==route)rascunho=null;sujos.clear();editConv=editTrein=null;confirmDel=null;render();scrollTo(0,0)});
 const M=$('#main');
@@ -654,9 +654,9 @@ M.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!
   if(a==='remUser'){confirmDel=null;const r=await fn({acao:'remover',user_id:id});if(r){await carregaUsuarios();render()}return}
 });
 M.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,v=s=>$(s).value.trim();
-  if(f.id==='fConv'){rascunho=null;const id=editConv||rid();const vend=S.vend[v('#cVend')];if(!vend)return;
-    await save('conv',id,{data:v('#cData'),vendedorId:vend.id,loja:vend.loja,tipo:v('#cTipo'),assunto:v('#cAssunto'),conversado:v('#cConv'),combinado:v('#cComb'),responsavel:v('#cResp'),prazo:v('#cPrazo'),status:v('#cStatus'),dataRetorno:v('#cRet'),resultado:v('#cRes')});editConv=null;sujos.clear();return render()}
-  if(f.id==='fTrein'){rascunho=null;const base={data:v('#tData'),tipo:v('#tTipo'),tema:v('#tTema'),instrutor:v('#tInst'),horas:num(v('#tHoras')),melhorar:v('#tMelh'),obs:v('#tObs')};
+  if(f.id==='fConv'){const rz=rascunho&&rascunho.rota==='conversas'&&!editConv?rascunho:null;const id=editConv||rid();const vend=S.vend[v('#cVend')];if(!vend)return;
+    await save('conv',id,{data:v('#cData'),vendedorId:vend.id,loja:vend.loja,tipo:v('#cTipo'),assunto:v('#cAssunto'),conversado:v('#cConv'),combinado:v('#cComb'),responsavel:v('#cResp'),prazo:v('#cPrazo'),status:v('#cStatus'),dataRetorno:v('#cRet'),resultado:v('#cRes')});if(rz)await avMarca(rz.av,rz.just,'conv');rascunho=null;editConv=null;sujos.clear();return render()}
+  if(f.id==='fTrein'){const rz=rascunho&&rascunho.rota==='treinamentos'&&!editTrein?rascunho:null;const base={data:v('#tData'),tipo:v('#tTipo'),tema:v('#tTema'),instrutor:v('#tInst'),horas:num(v('#tHoras')),melhorar:v('#tMelh'),obs:v('#tObs')};
     const files=[...$('#tArq').files],btn=f.querySelector('button');let grupo,vids;
     if(editTrein){const vend=S.vend[v('#tVend')];if(!vend)return;const t0=S.trein[editTrein];grupo=t0.grupo||t0.id;vids=[vend.id]}
     else{vids=[...document.querySelectorAll('#tVends input:checked')].map(i=>i.value);if(!vids.length){aviso('Marque quem participou.');return}grupo=rid()}
@@ -667,7 +667,7 @@ M.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,v=s=>$
     if(arqs.length||ataExist){const nomesV=Object.values(S.trein).filter(x=>(x.grupo||x.id)===grupo).map(x=>S.vend[x.vendedorId]?.nome).filter(Boolean).join(', ');
       const a0=ataExist||{id:'t_'+grupo,tipo:'treinamento',grupo,loja,arquivos:[],enviadoPor:perfil?perfil.nome:''};
       await save('atas',a0.id,{...a0,data:base.data,titulo:base.tema,participantes:nomesV,resumo:[base.instrutor?'Instrutor: '+base.instrutor:'',base.melhorar].filter(Boolean).join(' · '),arquivos:[...(a0.arquivos||[]),...arqs]})}
-    editTrein=null;sujos.clear();return render()}
+    if(rz)await avMarca(rz.av,rz.just,'trein');rascunho=null;editTrein=null;sujos.clear();return render()}
   if(f.id==='fNovo'){const n=v('#nNome');if(!n)return;await save('vend',rid(),{nome:n,loja:$('#nLoja').value,situacao:'Ativo',nomeRelatorio:v('#nRel'),admissao:'',obs:''});return render()}
   if(f.id==='fReu'){return enviarReuniao()}
   if(f.id==='fUser'){const p=v('#uPapel');const r=await fn({acao:'criar',nome:v('#uNome'),usuario:v('#uUser'),senha:v('#uSenha'),papel:p,loja:p==='admin'?null:$('#uLoja').value});if(r){await carregaUsuarios();render();aviso('Usuário '+r.usuario+' criado.')}return}

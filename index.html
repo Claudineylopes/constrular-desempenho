@@ -33,7 +33,9 @@ nav{display:flex;gap:2px;overflow-x:auto;margin-top:16px}
 nav a{flex:none;color:#fff2f0;text-decoration:none;padding:9px 13px;border-radius:6px 6px 0 0;font-weight:500;min-height:38px}
 nav a.on{background:var(--bg);color:var(--ink)}
 .top .row{align-items:center}
-#letreiro{flex:1 1 320px;max-width:560px;min-height:80px;margin-left:auto;display:flex;flex-direction:column;gap:4px;justify-content:center;padding:12px 16px;border-radius:8px;background:rgba(0,0,0,.18);border-left:5px solid #ffca01;color:#fff;text-decoration:none}
+#letreiro{flex:1 1 100%;display:flex;align-items:center;gap:14px;min-height:44px;padding:8px 16px;border-radius:8px;background:rgba(0,0,0,.18);border-left:5px solid #ffca01;color:#fff;text-decoration:none}
+#letreiro b{flex:none}#letreiro span{flex:1}#letreiro small{flex:none;white-space:nowrap}
+@media(max-width:700px){#letreiro{flex-wrap:wrap;gap:4px 10px}#letreiro span{flex-basis:100%;order:3}}
 #letreiro.hidden{display:none}#letreiro b{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#ffca01}#letreiro span{font-size:13.5px;line-height:1.35;transition:opacity .4s}#letreiro small{font-size:12px;color:#ffe3e0}
 #letreiro.alto{border-left-color:#fff}#letreiro.ok{border-left-color:#7be0a6}
 @media print{#letreiro{display:none!important}}
@@ -184,7 +186,7 @@ const treinVis=()=>Object.values(S.trein).filter(c=>{const v=S.vend[c.vendedorId
 /* ---------- cabeçalho ---------- */
 const ROTAS=[['mes','Mês'],['metas','Importar metas e vendas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['reunioes','Reuniões'],['atas','Pesquisar atas'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários'],['avisos','Avisos']];
 function header(){
-  $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[0]==='metas'&&!ehNey()?'Importar vendas':r[1]}${r[0]==='avisos'&&papel?(n=>n?` <span class="badge">${n}</span>`:'')(avisos().filter(a=>a.grupo!=='positivo').length):''}</a>`).join('');
+  $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[0]==='metas'&&!ehNey()?'Importar vendas':r[1]}${r[0]==='avisos'&&papel?(n=>n?` <span class="badge">${n}</span>`:'')(avisos().length):''}</a>`).join('');
   const g=geral();
   $('#fMes').innerHTML=MES.map((m,i)=>`<option value="${i+1}" ${i+1===mes?'selected':''}>${m}</option>`).join('');
   const anos=[];for(let a=2025;a<=Math.max(2028,now.getFullYear()+1);a++)anos.push(a);

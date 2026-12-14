@@ -56,18 +56,18 @@ button.sm{min-height:34px;padding:4px 10px;font-size:14px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
 .f label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
 .f .wide{grid-column:1/-1}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));border:1px solid var(--line);border-radius:8px;background:var(--panel);margin-bottom:18px;overflow:hidden}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));border:1px solid var(--line);border-radius:8px;background:var(--panel);margin-bottom:18px;overflow:hidden}
 .kpi{padding:14px 18px;border-right:1px solid var(--line)}
-.kpi b{display:block;font-size:clamp(20px,2.1vw,26px);white-space:nowrap}
+.kpi b{display:block;font-size:clamp(18px,1.7vw,23px);white-space:nowrap}
 .kpi span{font-size:14px;color:var(--mute)}
 .kpi.destaque{background:#da251c;color:#fff;}.metaloja{margin-bottom:0;border-bottom:0;border-radius:8px 8px 0 0}.metasem{border-radius:0 0 8px 8px}.metasem .kpi b{font-size:clamp(18px,1.8vw,22px)}.kpi.destaque span{color:#ffe3e0}.kpi.destaque b{font-size:clamp(24px,2.6vw,32px)}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px}
 th{text-align:left;font-weight:600;font-size:13px;color:var(--mute);border-bottom:2px solid var(--ink);padding:8px;white-space:nowrap}
 td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:middle}td.nw{white-space:nowrap}
-td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.n,th.n{text-align:right;white-space:nowrap}
 td input,td select{min-height:36px;padding:5px 8px;font-size:15px}
-td input.num{width:140px;text-align:right;font-variant-numeric:tabular-nums}td input.qt{width:84px;text-align:right}
+td input.num{width:140px;text-align:right}td input.qt{width:84px;text-align:right}
 tr.loja td{background:var(--soft);font-weight:700;border-bottom:2px solid var(--ink)}
 .bar{position:relative;height:8px;background:var(--soft);border-radius:4px;min-width:70px;margin-top:3px}
 .bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:4px}
@@ -120,11 +120,11 @@ const TIPOS_CONV=['Alinhamento de meta','Feedback de desempenho','Elogio / recon
 const STATUS=['Pendente','Em andamento','Concluído','Não cumprido','Cancelado'];
 const TIPOS_TREIN=['Interno','Externo','Online','Acompanhamento em loja','Fornecedor'];
 const AVAL=['','Excelente','Bom','Regular','Precisa melhorar','Não avaliado'];
-const R=n=>n==null||n===''||isNaN(n)?'—':Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const R=n=>n==null||n===''||isNaN(n)?'—':(Number(n)<0?'-':'')+'R$'+Math.abs(Number(n)).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const P=n=>n==null||!isFinite(n)?'—':(n*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
 const PP=n=>n==null||!isFinite(n)?'—':(n>0?'+':'')+(n*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+' p.p.';
 const num=s=>{if(s==null)return null;s=String(s).replace(/R\$|\s/g,'');if(s===''||s==='-')return s==='-'?0:null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const n=Number(s);return isFinite(n)?n:null};
-const BR=n=>n==null||n===''?'':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const BR=n=>n==null||n===''?'':R(n);
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
 const ym=(a,m)=>a+'-'+String(m).padStart(2,'0');
 const addM=(k,d)=>{let[a,m]=k.split('-').map(Number);m+=d;while(m<1){m+=12;a--}while(m>12){m-=12;a++}return ym(a,m)};
@@ -278,7 +278,7 @@ function telaMes(){
   for(const v of vs){if(varias&&v.loja!==lj){lj=v.loja;html+=`<tr class="loja"><td colspan="11">${esc(lojaNome(lj))}</td></tr>`}
     const l=linha(v,k),id=v.id;
     html+=`<tr data-vid="${esc(id)}"><td><b>${esc(v.nome)}</b></td><td class="n" data-c="meta"></td>
-    <td class="n"><input class="num" inputmode="decimal" id="in-${esc(id)}-vendas" data-f="vendas" value="${BR(l.vendas)}" placeholder="0,00" aria-label="Vendas de ${esc(v.nome)}"></td>
+    <td class="n"><input class="num" inputmode="decimal" id="in-${esc(id)}-vendas" data-f="vendas" value="${BR(l.vendas)}" placeholder="R$0,00" aria-label="Vendas de ${esc(v.nome)}"></td>
     <td data-c="pct"></td><td data-c="res"></td>
     <td class="n"><input class="qt" inputmode="numeric" id="in-${esc(id)}-atend" data-f="atend" value="${l.at??''}" aria-label="Atendimentos"></td>
     <td class="n"><input class="qt" inputmode="numeric" id="in-${esc(id)}-fech" data-f="fech" value="${l.fe??''}" aria-label="Vendas fechadas"></td>
@@ -323,7 +323,7 @@ function telaMetas(){
   <p id="impMsgV" class="note"></p></div></div><div id="impArea"></div>`;
   // metas já gravadas
   const k=ym(ano,mes);const rows=Object.values(S.metas).filter(m=>m.ym===k&&lojasVis().includes(m.loja)).sort((a,b)=>a.loja.localeCompare(b.loja)||b.meta-a.meta);
-  h+=`<div class="panel"><h2>Meta das lojas em ${ymNome(k)}</h2><div class="grid f">${lojas.map(l=>{const x=S.mloja[l.id+'_'+k];return`<label>${esc(l.nome)}<input data-ml="${esc(l.id)}" ${ehNey()?'':'disabled'} inputmode="decimal" value="${x&&x.meta>0?esc(x.meta.toLocaleString('pt-BR',{minimumFractionDigits:2})):''}" placeholder="Sem meta lançada (usa a soma: ${esc(R(somaInd(l.id,k)))})"></label>`}).join('')}</div><p class="note">${ehNey()?'Vem do PDF na importação. Pode corrigir aqui.':'As metas são lançadas pelo Claudiney todo mês.'}</p></div>`;
+  h+=`<div class="panel"><h2>Meta das lojas em ${ymNome(k)}</h2><div class="grid f">${lojas.map(l=>{const x=S.mloja[l.id+'_'+k];return`<label>${esc(l.nome)}<input data-ml="${esc(l.id)}" ${ehNey()?'':'disabled'} inputmode="decimal" value="${x&&x.meta>0?esc(BR(x.meta)):''}" placeholder="Sem meta lançada (usa a soma: ${esc(R(somaInd(l.id,k)))})"></label>`}).join('')}</div><p class="note">${ehNey()?'Vem do PDF na importação. Pode corrigir aqui.':'As metas são lançadas pelo Claudiney todo mês.'}</p></div>`;
   h+=`<div class="panel"><h2>Metas gravadas em ${ymNome(k)}</h2>`;
   for(const l of lojas){const rl=rows.filter(m=>m.loja===l.id);if(!rl.length)continue;const x=S.mloja[l.id+'_'+k],mlj=x&&x.meta>0?x.meta:null,si=rl.reduce((s,m)=>s+(m.meta||0),0),ws=(rl.find(m=>m.semanas)||{}).semanas||[];
     h+=`${lojas.length>1?`<h3 style="margin:14px 0 8px">${esc(l.nome)}</h3>`:''}<div class="kpis metaloja"><div class="kpi destaque"><b>${mlj?R(mlj):'—'}</b><span>Meta da loja${mlj?'':' (não lançada)'}</span></div><div class="kpi"><b>${R(si)}</b><span>Soma das metas individuais</span></div></div><div class="kpis metasem">${ws.map((w,j)=>`<div class="kpi"><b>${R(rl.reduce((s,m)=>s+((m.semanas||[])[j]?.meta||0),0))}</b><span>${j+1}ª semana · dia ${w.de} a ${j===ws.length-1?'fim':w.ate}</span></div>`).join('')}</div>`}
@@ -345,7 +345,7 @@ function telaImport(){
     return`<tr><td><b>${esc(l.nome)}</b></td><td class="n">${esc(l.part.toLocaleString('pt-BR'))}</td><td class="n">${l.meta>0?R(l.meta):'Sem meta'}</td>${imp.semanas.map((w,j)=>`<td class="n">${R(l.sem[j])}${l.semAuto&&l.meta>0?'<br><small class="t-warn">dividida por igual</small>':''}</td>`).join('')}<td><select data-imp="${i}">${vsL.map(v=>`<option value="${esc(v.id)}" ${l.liga===v.id?'selected':''}>${esc(v.nome)}</option>`).join('')}<option value="__novo" ${l.liga==='__novo'?'selected':''}>+ Cadastrar como novo vendedor</option><option value="__ign" ${l.liga==='__ign'?'selected':''}>Não importar esta linha</option></select></td></tr>`}).join('')}
   </tbody><tfoot><tr><td><b>Total</b></td><td></td><td class="n"><b>${R(imp.linhas.reduce((s,l)=>s+l.meta,0))}</b></td>${imp.semanas.map((w,j)=>`<td class="n"><b>${R(imp.linhas.reduce((s,l)=>s+(l.sem[j]||0),0))}</b></td>`).join('')}<td></td></tr></tfoot></table></div>
   ${imp.linhas.some(l=>l.semAuto&&l.meta>0)?`<p class="banner">O PDF não trouxe a divisão por semana de ${imp.linhas.filter(l=>l.semAuto&&l.meta>0).map(l=>esc(l.nome)).join(', ')}. Dividi a meta do mês por igual nas ${imp.semanas.length} semanas.</p>`:''}
-  <div class="grid f" style="margin-top:12px"><label>Meta da loja (do PDF)<input id="impTotal" inputmode="decimal" value="${imp.total!=null?esc(imp.total.toLocaleString('pt-BR',{minimumFractionDigits:2})):''}"></label></div>
+  <div class="grid f" style="margin-top:12px"><label>Meta da loja (do PDF)<input id="impTotal" inputmode="decimal" value="${imp.total!=null?esc(BR(imp.total)):''}"></label></div>
   <p class="note">Soma das metas individuais: ${R(imp.linhas.reduce((s,l)=>s+l.meta,0))}. A meta da loja é guardada à parte e não precisa bater com essa soma.</p>
   <div class="acts"><button data-act="gravar" ${imp.lojaPdf&&imp.lojaPdf!==imp.loja?'disabled':''}>Gravar metas de ${esc(MES[imp.mes-1])}/${esc(imp.ano)}</button><button class="ghost" data-act="cancImp">Cancelar</button></div></div>`;
 }

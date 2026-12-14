@@ -41,6 +41,7 @@ nav a.on{background:var(--bg);color:var(--ink)}
 @media print{#letreiro{display:none!important}}
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:#ffca01;color:#161412;font-size:12px;font-weight:700;text-align:center;line-height:20px}
 .avisos{list-style:none;margin:0;padding:0;display:grid;gap:8px}.avisos li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:6px;background:var(--soft);border-left:4px solid var(--line)}
+.avisos .avbts{display:flex;gap:6px;flex:none}.avjust{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.avjust input{flex:1 1 260px}
 .avisos .av-alto{border-left-color:var(--brick)}.avisos .av-medio{border-left-color:#e0a800}.avisos .av-baixo{border-left-color:var(--mute)}.avisos .av-ok{border-left-color:var(--ok)}
 a.btn{display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none;font-weight:600;flex:none}
 nav a:focus-visible{outline:2px solid #ffca01}
@@ -136,7 +137,7 @@ const dBR=s=>s?s.split('-').reverse().join('/'):'—';
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const titulo=s=>String(s||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
 
-const S={geral:null,vend:{},metas:{},mloja:{},acomp:{},conv:{},trein:{},atas:{},usuarios:[]};
+const S={ciente:{},geral:null,vend:{},metas:{},mloja:{},acomp:{},conv:{},trein:{},atas:{},usuarios:[]};
 const COLS={vend:'vendedores',metas:'metas',mloja:'metas_loja',acomp:'acompanhamento',conv:'conversas',trein:'treinamentos',atas:'atas'};
 const SB_URL='https://vgeoacnvjlvxpuqffjnf.supabase.co',SB_KEY='sb_publishable_DAIrXkRE_WuQT7LMhYHiow__wJxv28f',DOM='@constrular.local';
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -186,7 +187,7 @@ const treinVis=()=>Object.values(S.trein).filter(c=>{const v=S.vend[c.vendedorId
 /* ---------- cabeçalho ---------- */
 const ROTAS=[['mes','Mês'],['metas','Importar metas e vendas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['reunioes','Reuniões'],['atas','Pesquisar atas'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários'],['avisos','Avisos']];
 function header(){
-  $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[0]==='metas'&&!ehNey()?'Importar vendas':r[1]}${r[0]==='avisos'&&papel?(n=>n?` <span class="badge">${n}</span>`:'')(avisos().length):''}</a>`).join('');
+  $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[0]==='metas'&&!ehNey()?'Importar vendas':r[1]}${r[0]==='avisos'&&papel?(n=>n?` <span class="badge">${n}</span>`:'')(avNovos().length):''}</a>`).join('');
   const g=geral();
   $('#fMes').innerHTML=MES.map((m,i)=>`<option value="${i+1}" ${i+1===mes?'selected':''}>${m}</option>`).join('');
   const anos=[];for(let a=2025;a<=Math.max(2028,now.getFullYear()+1);a++)anos.push(a);
@@ -257,20 +258,37 @@ function avisos(){const out=[],hj=hoje(),k=hj.slice(0,7),dia=+hj.slice(8),kAnt=a
     else if(!fech&&c.prazo&&c.prazo<=am)add('prazo','medio',v.loja,`Combinado com ${v.nome} vence ${c.prazo===hj?'hoje':'amanhã'}: "${c.assunto||c.combinado||''}".`,'#conversas');
     if(c.dataRetorno&&c.dataRetorno<=hj&&!(c.resultado||'').trim()&&c.status!=='Cancelado')add('prazo','medio',v.loja,`Chegou a data de retorno da conversa com ${v.nome} (${dBR(c.dataRetorno)}): "${c.assunto||''}". Registre o resultado.`,'#conversas')}
   const ord={alto:0,medio:1,baixo:2,ok:3};return out.sort((a,b)=>ord[a.nivel]-ord[b.nivel])}
-function telaAvisos(){const av=avisos(),varias=lojasVis().length>1;
+function telaAvisos(){const av=avAtivos(),varias=lojasVis().length>1,todos=avisos();
   const G=[['prazo','Prazos e rotina'],['desemp','Desempenho'],['positivo','Destaques']];
-  let h=`<div class="panel"><h2>Avisos</h2><p class="note">Atualizados sozinhos a cada vez que os dados mudam. Clique em "Abrir" para ir à aba do aviso.</p></div>`;
+  let h=`<div class="panel"><h2>Avisos</h2><p class="note">Clique em "Abrir" para ir aos dados. Depois de visto, o aviso sai do letreiro, mas continua aqui até o problema se resolver ou até alguém marcar "Ciente" dizendo o que vai fazer. Destaques somem depois de vistos.</p></div>`;
   for(const[g,t]of G){const xs=av.filter(a=>a.grupo===g);h+=`<div class="panel"><h2>${t} <span class="note">(${xs.length})</span></h2>`;
-    h+=xs.length?`<ul class="avisos">${xs.map(a=>`<li class="av-${a.nivel}"><span>${varias?`<b>${esc(lojaNome(a.loja))}:</b> `:''}${esc(a.texto)}</span><a class="ghost sm btn" href="${a.link}" data-av="${av.indexOf(a)}">Abrir</a></li>`).join('')}</ul>`:'<p class="note">Nada por aqui.</p>';h+=`</div>`}
+    h+=xs.length?`<ul class="avisos">${xs.map(a=>{const n=todos.findIndex(x=>x.texto===a.texto&&x.loja===a.loja),vis=avRegs(a).map(c=>esc(c.nome||'?')+' em '+dhBR(c.em));
+      return`<li class="av-${a.nivel}"><span>${varias?`<b>${esc(lojaNome(a.loja))}:</b> `:''}${esc(a.texto)}${avVi(a)?'':' <span class="badge">novo</span>'}${vis.length?`<br><small class="note">Visto por ${vis.join(', ')}</small>`:''}${avAberto===n?`<span class="avjust"><input id="avJust" placeholder="O que vai ser feito? (obrigatório)" maxlength="300"><button type="button" class="sm" data-avok="${n}">Salvar</button><button type="button" class="ghost sm" data-avcan="1">Cancelar</button></span>`:''}</span><span class="avbts"><a class="ghost sm btn" href="${a.link}" data-av="${n}">Abrir</a>${g!=='positivo'&&avAberto!==n?`<button type="button" class="sm" data-avci="${n}">Ciente</button>`:''}</span></li>`}).join('')}</ul>`:'<p class="note">Nada por aqui.</p>';h+=`</div>`}
+  const hist=Object.values(S.ciente).filter(c=>c.just&&lojasVis().includes(c.loja)).sort((x,y)=>x.justEm<y.justEm?1:-1).slice(0,40);
+  h+=`<div class="panel"><h2>Respondidos <span class="note">(${hist.length})</span></h2>`+(hist.length?`<ul class="avisos">${hist.map(c=>`<li class="av-ok"><span>${varias?`<b>${esc(lojaNome(c.loja))}:</b> `:''}${esc(c.texto)}<br><small><b>${esc(c.nome||'?')}</b> em ${dhBR(c.justEm)}: ${esc(c.just)}</small></span></li>`).join('')}</ul>`:'<p class="note">Ninguém marcou ciente ainda.</p>')+`</div>`;
   return h}
 
+/* avisos vistos / ciente (guardados na tabela conversas com tipo 'ciente') */
+const avChave=a=>a.grupo+'|'+a.loja+'|'+a.texto.replace(/-?R\$[\d.,]+/g,'').replace(/[\d.,]+%/g,'').replace(/\(\d+\)/g,'').replace(/\d+ vendas/g,'').replace(/até o dia \d+/g,'');
+const avHash=t=>{let h=5381;for(const c of t)h=(Math.imul(h,33)^c.charCodeAt(0))>>>0;return h.toString(36)};
+const avRegs=a=>{const k=avChave(a);return Object.values(S.ciente).filter(c=>c.chave===k)};
+const avVi=a=>avRegs(a).some(c=>c.user===meuId);
+const avResp=a=>avRegs(a).filter(c=>c.just).sort((x,y)=>x.justEm<y.justEm?1:-1)[0];
+const avAtivos=()=>avisos().filter(a=>!avResp(a)&&!(a.grupo==='positivo'&&avVi(a)));
+const avNovos=()=>avAtivos().filter(a=>!avVi(a));
+const dhBR=s=>s?new Date(s).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+async function avMarca(a,just){const k=avChave(a),id='av_'+avHash(k)+'_'+String(meuId||'x').slice(0,8),old=S.ciente[id];
+  if(old&&!just)return;
+  const d={...(old||{}),tipo:'ciente',chave:k,loja:a.loja,texto:a.texto,grupo:a.grupo,user:meuId,nome:perfil?perfil.nome:'',em:(old&&old.em)||new Date().toISOString(),...(just?{just,justEm:new Date().toISOString()}:{}),id};
+  S.ciente[id]=d;const{error}=await sb.from('conversas').upsert({id,loja:a.loja,data:d,atualizado_em:new Date().toISOString()});if(error)aviso('Não foi possível salvar: '+error.message)}
+let avAberto=null;
 let ltLista=[],ltI=0,ltTimer=null;
-function abrirAviso(a,e){if(!a)return;e&&e.preventDefault();
+function abrirAviso(a,e){if(!a)return;e&&e.preventDefault();avMarca(a);
   if((ehNey()||ehGeral())&&verComo==='ney'&&a.loja&&lojasVis().length>1)fLoja=a.loja;
   const r=a.link.slice(1);if(location.hash.slice(1)===r){route=r;render();}else location.hash=r;
   setTimeout(()=>{const m=$('#main');m&&m.scrollIntoView({behavior:'smooth'})},50)}
 function letreiro(){const el=$('#letreiro');if(!papel){el.classList.add('hidden');return}
-  ltLista=avisos();if(!ltLista.length){el.classList.remove('hidden');el.className='';$('#ltTit').textContent='Avisos';$('#ltTxt').textContent='Tudo em dia. Nenhum aviso agora.';$('#ltPos').textContent='';return}
+  ltLista=avNovos();if(!ltLista.length){el.classList.remove('hidden');el.className='';$('#ltTit').textContent='Avisos';$('#ltTxt').textContent=avAtivos().length?'Nenhum aviso novo. Os que você já viu e ainda não foram respondidos estão na aba Avisos.':'Tudo em dia. Nenhum aviso agora.';$('#ltPos').textContent='';return}
   el.classList.remove('hidden');if(ltI>=ltLista.length)ltI=0;mostraLt();if(!ltTimer)ltTimer=setInterval(()=>{if(!ltLista.length)return;ltI=(ltI+1)%ltLista.length;const t=$('#ltTxt');t.style.opacity=0;setTimeout(()=>{mostraLt();t.style.opacity=1},400)},6000)}
 function mostraLt(){const a=ltLista[ltI];if(!a)return;const el=$('#letreiro'),varias=lojasVis().length>1;el.className=a.nivel;el.href=a.link;
   $('#ltTit').textContent=a.grupo==='positivo'?'Destaque':a.grupo==='desemp'?'Aviso de desempenho':'Aviso de prazo';
@@ -584,7 +602,11 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!editando()&&!
 /* ---------- eventos ---------- */
 $('#fMes').onchange=e=>{mes=+e.target.value;render()};$('#fAno').onchange=e=>{ano=+e.target.value;render()};
 $('#letreiro').addEventListener('click',e=>{if(ltLista.length)abrirAviso(ltLista[ltI],e)});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-av]');if(b)abrirAviso(avisos()[+b.dataset.av],e)});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-av]');if(b)return abrirAviso(avisos()[+b.dataset.av],e);
+  const c=e.target.closest('[data-avci]');if(c){avAberto=+c.dataset.avci;render();setTimeout(()=>{const i=$('#avJust');i&&i.focus()},30);return}
+  if(e.target.closest('[data-avcan]')){avAberto=null;return render()}
+  const o=e.target.closest('[data-avok]');if(o){const t=($('#avJust').value||'').trim();if(t.length<5){aviso('Escreva o que vai ser feito.');return}
+    const a=avisos()[+o.dataset.avok];avAberto=null;await avMarca(a,t);render()}});
 $('#fLoja').onchange=e=>{fLoja=e.target.value;render()};$('#verComo').onchange=e=>{verComo=e.target.value;fLoja='';render()};
 window.addEventListener('hashchange',()=>{route=location.hash.slice(1)||'mes';sujos.clear();editConv=editTrein=null;confirmDel=null;render();scrollTo(0,0)});
 const M=$('#main');
@@ -655,6 +677,7 @@ async function carregar(){
   const c=(cf.data&&cf.data.data)||{};S.geral={lojas:(lj.data||[]).map(l=>({id:l.id,nome:l.nome})),limMeta:c.limMeta??5,limConv:c.limConv??3};
   const ks=Object.keys(COLS);const rs=await Promise.all(ks.map(k=>lerTudo(COLS[k])));
   ks.forEach((k,i)=>{const o={};for(const r of rs[i])o[r.id]={...r.data,id:r.id};S[k]=o});
+  S.ciente={};for(const[id,c]of Object.entries(S.conv))if(c.tipo==='ciente'){S.ciente[id]=c;delete S.conv[id]}
   if(perfil&&perfil.papel==='admin')await carregaUsuarios();
 }
 async function entrar(){

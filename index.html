@@ -74,6 +74,7 @@ button.sm{min-height:34px;padding:4px 10px;font-size:14px}
 .kpi{padding:14px 18px;border-right:1px solid var(--line)}
 .kpi b{display:block;font-size:clamp(16px,1.5vw,20px);white-space:nowrap}
 .kpi span{font-size:12.5px;color:var(--mute)}
+.totsem td{background:#f6f1ef;border-top:2px solid #da251c}
 .kpi.destaque{background:#da251c;color:#fff;}.metaloja{margin-bottom:0;border-bottom:0;border-radius:8px 8px 0 0}.metasem{border-radius:0 0 8px 8px}.metasem .kpi b{font-size:clamp(18px,1.8vw,22px)}.kpi.destaque span{color:#ffe3e0}.kpi.destaque b{font-size:clamp(24px,2.6vw,32px)}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px}
@@ -173,14 +174,22 @@ function aviso(t){const b=document.createElement('div');b.className='banner';b.t
 function metaDe(v,k){for(const m of Object.values(S.metas)){if(m.ym!==k||m.loja!==v.loja)continue;if(m.vendedorId===v.id||(!m.vendedorId&&v.nomeRelatorio&&norm(m.nomeRel)===norm(v.nomeRelatorio)))return m}return null}
 function diasMes(k){const[a,m]=k.split('-').map(Number);return new Date(a,m,0).getDate()}
 function semanasDe(v,k){let m=metaDe(v,k);if(!m||!(m.meta>0||(m.semanas&&m.semanas.length)))return null;if(!m.semanas||!m.semanas.length){const q=Math.round(m.meta/4*100)/100;m={...m,semanas:[[1,7],[8,15],[16,23],[24,diasMes(k)]].map(([de,ate])=>({de,ate,meta:q}))}}const a=S.acomp[v.id+'_'+k]||{},pc=a.parciais||{},per=a.vendasPer||{};
-  const ds=Object.keys(pc).map(Number).sort((x,y)=>x-y);
-  return m.semanas.map((w,i)=>{let real=null,ate=null;const ex=per[w.de+'-'+w.ate];
-    if(ex!=null){real=ex;ate=w.ate}else{const base=w.de===1?0:pc[w.de-1];if(base!=null){const d=ds.filter(d=>d>=w.de&&d<=w.ate).pop();if(d){real=pc[d]-base;ate=d}}}
-    return{n:i+1,de:w.de,ate:w.ate,meta:w.meta,real,ateDia:ate,pct:w.meta>0&&real!=null?real/w.meta:null}})}
+  const ws=porSemana(m.semanas,pc,per,k);
+  return m.semanas.map((w,i)=>({n:i+1,de:w.de,ate:w.ate,meta:w.meta,real:ws[i].real,ateDia:ws[i].ate,pct:w.meta>0&&ws[i].real!=null?ws[i].real/w.meta:null}))}
+/* vendas por semana: cada importação acumulada (dia 1 até X) entra na semana do dia X, pela diferença para a importação anterior;
+   relatórios de um período (dia A até B) entram na semana do dia A. Assim a soma das semanas dá o total do mês. */
+function porSemana(sem,pc,per,k){const ult=sem.length-1,idx=d=>{const i=sem.findIndex((w,j)=>d>=w.de&&(d<=w.ate||j===ult));return i<0?(d<sem[0].de?0:ult):i};
+  const out=sem.map(()=>({real:null,ate:null}));const put=(d,val)=>{const o=out[idx(d)];o.real=(o.real||0)+val;o.ate=Math.max(o.ate||0,d)};
+  const ds=Object.keys(pc||{}).map(Number).sort((x,y)=>x-y);let ant=0;for(const d of ds){put(d,(pc[d]||0)-ant);ant=pc[d]||0}
+  const D=ds.length?ds[ds.length-1]:0;for(const[p,val]of Object.entries(per||{})){const[a,b]=p.split('-').map(Number);if(a>D)put(a,val||0),out[idx(a)].ate=Math.max(out[idx(a)].ate||0,Math.min(b,diasMes(k)))}
+  return out}
+const extraPer=(per,D)=>Object.entries(per||{}).reduce((s,[p,v])=>+p.split('-')[0]>D?s+(v||0):s,0);
+function diaBase(a,k){const ds=Object.keys(a.parciais||{}).map(Number);if(ds.length)return Math.max(...ds);if(a.vendasManual)return 99;if(a.vendasAte&&a.vendasAte.slice(0,7)===k)return +a.vendasAte.slice(8);return a.vendas!=null?99:0}
 function somaInd(lj,k){return Object.values(S.metas).filter(m=>m.loja===lj&&m.ym===k).reduce((s,m)=>s+(m.meta||0),0)}
-function outrasLoja(lj,k){const x=S.mloja[lj+'_'+k];return x&&x.outras?x.outras:0}
+function outrasLoja(lj,k){const x=S.mloja[lj+'_'+k];if(!x)return 0;const ds=Object.keys(x.outrasParciais||{}).map(Number),D=ds.length?Math.max(...ds):(x.outras?99:0);return (x.outras||0)+extraPer(x.outrasPer,D)}
 function metaLoja(lj,k){const x=S.mloja[lj+'_'+k];return x&&x.meta>0?x.meta:somaInd(lj,k)}
-function linha(v,k){const a=S.acomp[v.id+'_'+k]||{};const m=metaDe(v,k);const meta=m?m.meta:null;const vendas=a.vendas??null,at=a.atend??null,fe=a.fech??null;
+function linha(v,k){const a=S.acomp[v.id+'_'+k]||{};const m=metaDe(v,k);const meta=m?m.meta:null;const D=diaBase(a,k),xv=extraPer(a.vendasPer,D),xq=a.fechManual?0:extraPer(a.qtdPer,D),temP=Object.keys(a.vendasPer||{}).some(p=>+p.split('-')[0]>D);
+  const vendas=a.vendas!=null||temP?(a.vendas||0)+xv:null,at=a.atend??null,fe=a.fech!=null||xq?(a.fech||0)+xq:null;
   const pct=meta>0&&vendas!=null?vendas/meta:null;const res=!(meta>0)?'Sem meta':vendas==null?'Aguardando':vendas>=meta?'BATEU':'NÃO BATEU';
   return{a,meta,vendas,at,fe,pct,res,conv:at>0&&fe!=null?fe/at:null,ticket:fe>0&&vendas!=null?vendas/fe:null}}
 function periodo(v,ks){let vs=0,ms=0,at=0,fe=0,n=0;for(const k of ks){const l=linha(v,k);if(l.vendas!=null&&l.meta>0){vs+=l.vendas;ms+=l.meta;n++}if(l.at>0&&l.fe!=null){at+=l.at;fe+=l.fe}}return{pct:ms>0?vs/ms:null,conv:at>0?fe/at:null,n}}
@@ -330,6 +339,10 @@ function telaMes(){
     html+=`<div class="panel"><h2>Metas por semana · ${ymNome(k)}</h2><p class="note">A meta de cada semana vem do PDF de metas. O vendido na semana vem dos relatórios de vendas importados: importe o relatório no fim de cada semana (do dia 1 até o último dia da semana) para o sistema separar as semanas.</p><div class="scroll"><table class="stack"><thead><tr><th>Vendedor</th>${hd.map(w=>`<th class="n">${w.n}ª semana<br><small>dia ${String(w.de).padStart(2,'0')} a ${String(w.ate).padStart(2,'0')}</small></th>`).join('')}</tr></thead><tbody>`;
     let lj2=null;for(const{v,ws}of sem){if(varias&&v.loja!==lj2){lj2=v.loja;html+=`<tr class="loja"><td colspan="${hd.length+1}">${esc(lojaNome(lj2))}</td></tr>`}
       html+=`<tr><td><b>${esc(v.nome)}</b></td>${ws.map(w=>`<td class="n">Meta ${R(w.meta)}<br>${w.real==null?'<span class="note">sem vendas importadas</span>':`Vendido ${R(w.real)}${w.ateDia<w.ate?` <small class="note">(até dia ${w.ateDia})</small>`:''}<br><b class="${w.pct>=1?'t-ok':w.ateDia<w.ate?'t-mid':'t-no'}">${P(w.pct)}</b>`}</td>`).join('')}</tr>`}
+    for(const lj of [...new Set(sem.map(x=>x.v.loja))]){const xs=sem.filter(x=>x.v.loja===lj),mo=S.mloja[lj+'_'+k]||{},ow=porSemana(xs[0].ws.map(w=>({de:w.de,ate:w.ate})),mo.outrasParciais,mo.outrasPer,k);
+      const tot=hd.map((w,j)=>{const meta=xs.reduce((s,x)=>s+(x.ws[j].meta||0),0),tem=xs.some(x=>x.ws[j].real!=null)||ow[j].real!=null,real=tem?xs.reduce((s,x)=>s+(x.ws[j].real||0),0)+(ow[j].real||0):null;return{meta,real,pct:meta>0&&real!=null?real/meta:null}});
+      const sm=tot.reduce((s,t)=>s+(t.real||0),0);
+      html+=`<tr class="totsem"><td><b>Total ${varias?esc(lojaNome(lj)):'da loja'}</b><br><small class="note">soma das semanas: ${R(sm)}</small></td>${tot.map(t=>`<td class="n"><b>Meta ${R(t.meta)}</b><br>${t.real==null?'<span class="note">sem vendas importadas</span>':`<b>Vendido ${R(t.real)}</b><br><b class="${t.pct>=1?'t-ok':'t-no'}">${P(t.pct)}</b>`}</td>`).join('')}</tr>`}
     html+=`</tbody></table></div></div>`}
   return html;
 }
@@ -450,7 +463,7 @@ async function gravarVendas(){if(impV.lojaPdf&&impV.lojaPdf!==impV.loja)return;c
   for(const l of impV.linhas){if(l.liga==='__ign')continue;let vid=l.liga;
     if(vid==='__novo'){vid=rid();l.liga=vid;await save('vend',vid,{nome:titulo(l.nome.split(' ')[0]),loja:impV.loja,situacao:'Ativo',nomeRelatorio:'',codigo:l.cod,admissao:'',obs:'Cadastrado pela importação de vendas'})}
     else{const v=S.vend[vid];if(v&&v.codigo!==l.cod)await save('vend',vid,{...v,codigo:l.cod})}
-    const id=vid+'_'+k,a={...(S.acomp[id]||{}),loja:impV.loja};
+    const id=vid+'_'+k,a={...(S.acomp[id]||{}),loja:impV.loja};delete a.vendasManual;delete a.fechManual;
     if(d1===1){a.parciais={...(a.parciais||{}),[d2]:l.vendas};const mx=Math.max(...Object.keys(a.parciais).map(Number));if(d2>=mx){a.vendas=l.vendas;a.vendasAte=impV.ate;if(l.qtd!=null)a.fech=l.qtd;if(l.bruta!=null){a.bruta=l.bruta;a.devol=l.devol}}
       if(l.qtd!=null)a.qtdParciais={...(a.qtdParciais||{}),[d2]:l.qtd}}
     else{a.vendasPer={...(a.vendasPer||{}),[d1+'-'+d2]:l.vendas};if(l.qtd!=null)a.qtdPer={...(a.qtdPer||{}),[d1+'-'+d2]:l.qtd}}
@@ -696,7 +709,7 @@ M.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='impTotal'){imp.total=num(t.value);return}if(t.id==='impMes'){imp.mes=+t.value;return telaImport()}if(t.id==='impAno'){imp.ano=+t.value||ano;return telaImport()}
   if(t.id==='pdf'&&t.files[0])return lerPdf(t.files[0]);
   if(t.dataset.f){const vid=t.dataset.vid||t.closest('tr[data-vid]')?.dataset.vid;const v=S.vend[vid];if(!v)return;const k=ym(ano,mes),id=vid+'_'+k;const a={...(S.acomp[id]||{vendedorId:vid,loja:v.loja,ym:k})};
-    const f=t.dataset.f;if(['vendas','atend','fech'].includes(f)){const n=num(t.value);if(t.value.trim()&&n==null){t.style.borderColor='var(--brick)';return}t.style.borderColor='';a[f]=n;if(f==='vendas')t.value=BR(n)}else a[f]=t.value;a.loja=v.loja;
+    const f=t.dataset.f;if(['vendas','atend','fech'].includes(f)){const n=num(t.value);if(t.value.trim()&&n==null){t.style.borderColor='var(--brick)';return}t.style.borderColor='';a[f]=n;if(f==='vendas'){a.vendasManual=true;t.value=BR(n)}if(f==='fech')a.fechManual=true}else a[f]=t.value;a.loja=v.loja;
     await save('acomp',id,a);return pintaMes()}
   if(t.dataset.ml){const k=ym(ano,mes),n=num(t.value);const id=t.dataset.ml+'_'+k;const o=S.mloja[id]||{};if(n>0)await save('mloja',id,{...o,loja:t.dataset.ml,ym:k,meta:n,importadoEm:''});else if(o.outras!=null){const c={...o};delete c.meta;await save('mloja',id,c)}else await del('mloja',id);return}
   if(t.dataset.u&&t.dataset.u!=='senha'){const tr=t.closest('tr'),u=S.usuarios.find(x=>x.user_id===tr.dataset.uid);if(!u)return;u[t.dataset.u]=t.value||null;if(u.papel==='gerente'&&!u.loja){aviso('Escolha a filial do gerente.');return}const r=await fn({acao:'alterar',user_id:u.user_id,nome:u.nome,papel:u.papel,loja:u.loja});if(r)aviso('Usuário atualizado.');return}

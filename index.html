@@ -177,6 +177,12 @@ function semanasDe(v,k){let m=metaDe(v,k);if(!m||!(m.meta>0||(m.semanas&&m.seman
   return m.semanas.map((w,i)=>{let real=null,ate=null;const ex=per[w.de+'-'+w.ate];
     if(ex!=null){real=ex;ate=w.ate}else{const base=w.de===1?0:pc[w.de-1];if(base!=null){const d=ds.filter(d=>d>=w.de&&d<=w.ate).pop();if(d){real=pc[d]-base;ate=d}}}
     return{n:i+1,de:w.de,ate:w.ate,meta:w.meta,real,ateDia:ate,pct:w.meta>0&&real!=null?real/w.meta:null}})}
+/* meta acumulada: soma das metas das semanas já começadas até o dia das últimas vendas importadas */
+function diaRef(lj,k){const hk=hoje().slice(0,7);if(k!==hk)return 99;let d=0;for(const v of Object.values(S.vend)){if(v.loja!==lj)continue;const a=S.acomp[v.id+'_'+k];if(a&&a.vendasAte&&a.vendasAte.slice(0,7)===k)d=Math.max(d,+a.vendasAte.slice(8));if(a&&a.parciais)d=Math.max(d,...Object.keys(a.parciais).map(Number))}return d||+hoje().slice(8)}
+function metaAc(v,k,dia){const l=linha(v,k);if(!(l.meta>0))return null;if(dia>=diasMes(k))return l.meta;const ws=semanasDe(v,k);if(!ws)return l.meta;
+  return Math.min(l.meta,ws.filter(w=>w.de<=dia).reduce((s,w)=>s+(w.meta||0),0))}
+function metaLojaAc(lj,k,dia){const ml=metaLoja(lj,k);if(dia>=diasMes(k))return ml;const vs=Object.values(S.vend).filter(v=>v.loja===lj);
+  const mes=vs.reduce((s,v)=>s+(linha(v,k).meta||0),0),ac=vs.reduce((s,v)=>s+(metaAc(v,k,dia)||0),0);return mes>0?ml*ac/mes:ml}
 function somaInd(lj,k){return Object.values(S.metas).filter(m=>m.loja===lj&&m.ym===k).reduce((s,m)=>s+(m.meta||0),0)}
 function outrasLoja(lj,k){const x=S.mloja[lj+'_'+k];return x&&x.outras?x.outras:0}
 function metaLoja(lj,k){const x=S.mloja[lj+'_'+k];return x&&x.meta>0?x.meta:somaInd(lj,k)}
@@ -311,7 +317,7 @@ function mostraLt(){const a=ltLista[ltI];if(!a)return;const el=$('#letreiro'),va
 function telaMes(){
   const k=ym(ano,mes),vs=vendVis(1).filter(v=>v.situacao!=='Inativo'||(v.inativoDesde&&k<v.inativoDesde));let html='';
   if(!vs.length)return `<div class="panel"><h2>${ymNome(k)}</h2><p>Nenhum vendedor cadastrado nesta loja. Cadastre na aba <a href="#equipe">Equipe</a>.</p></div>`;
-  html+=`<div class="kpis" id="kpis"></div><div class="panel"><h2>Acompanhamento de ${ymNome(k)}</h2><p class="note">Digite as vendas, atendimentos e vendas fechadas. A meta vem da importação do PDF. Salva sozinho.</p><div class="scroll"><table class="stack"><thead><tr><th>Vendedor</th><th class="n">Meta</th><th class="n">Vendas (R$)</th><th>% da meta</th><th>Resultado</th><th class="n">Atendimentos</th><th class="n">Vendas fechadas</th><th class="n">Conversão</th><th class="n">Ticket médio</th><th>Avaliação</th><th></th></tr></thead><tbody>`;
+  html+=`<div class="kpis" id="kpis"></div><div class="panel"><h2>Acompanhamento de ${ymNome(k)}</h2><p class="note">Digite as vendas, atendimentos e vendas fechadas. A meta vem da importação do PDF. Salva sozinho.</p><div class="scroll"><table class="stack"><thead><tr><th>Vendedor</th><th class="n" id="thMeta">Meta</th><th class="n">Vendas (R$)</th><th>% da meta</th><th>Resultado</th><th class="n">Atendimentos</th><th class="n">Vendas fechadas</th><th class="n">Conversão</th><th class="n">Ticket médio</th><th>Avaliação</th><th></th></tr></thead><tbody>`;
   let lj=null;const varias=lojasVis().length>1;
   for(const v of vs){if(varias&&v.loja!==lj){lj=v.loja;html+=`<tr class="loja"><td colspan="11">${esc(lojaNome(lj))}</td></tr>`}
     const l=linha(v,k),id=v.id;
@@ -327,25 +333,27 @@ function telaMes(){
   html+=`</tbody></table></div></div>`;
   const sem=vs.map(v=>({v,ws:semanasDe(v,k)})).filter(x=>x.ws);
   if(sem.length){const hd=sem[0].ws;
-    html+=`<div class="panel"><h2>Metas por semana · ${ymNome(k)}</h2><p class="note">A meta de cada semana vem do PDF de metas. O vendido na semana vem dos relatórios de vendas importados: importe o relatório no fim de cada semana (do dia 1 até o último dia da semana) para o sistema separar as semanas.</p><div class="scroll"><table class="stack"><thead><tr><th>Vendedor</th>${hd.map(w=>`<th class="n">${w.n}ª semana<br><small>dia ${String(w.de).padStart(2,'0')} a ${String(w.ate).padStart(2,'0')}</small></th>`).join('')}</tr></thead><tbody>`;
-    let lj2=null;for(const{v,ws}of sem){if(varias&&v.loja!==lj2){lj2=v.loja;html+=`<tr class="loja"><td colspan="${hd.length+1}">${esc(lojaNome(lj2))}</td></tr>`}
-      html+=`<tr><td><b>${esc(v.nome)}</b></td>${ws.map(w=>`<td class="n">Meta ${R(w.meta)}<br>${w.real==null?'<span class="note">sem vendas importadas</span>':`Vendido ${R(w.real)}${w.ateDia<w.ate?` <small class="note">(até dia ${w.ateDia})</small>`:''}<br><b class="${w.pct>=1?'t-ok':w.ateDia<w.ate?'t-mid':'t-no'}">${P(w.pct)}</b>`}</td>`).join('')}</tr>`}
+    html+=`<div class="panel"><h2>Metas por semana · ${ymNome(k)}</h2><p class="note">A meta de cada semana vem do PDF de metas. O vendido na semana vem dos relatórios de vendas importados: importe o relatório no fim de cada semana (do dia 1 até o último dia da semana) para o sistema separar as semanas.</p><div class="scroll"><table class="stack"><thead><tr><th>Vendedor</th>${hd.map(w=>`<th class="n">${w.n}ª semana<br><small>dia ${String(w.de).padStart(2,'0')} a ${String(w.ate).padStart(2,'0')}</small></th>`).join('')}<th class="n">Acumulado<br><small>até a última importação</small></th></tr></thead><tbody>`;
+    let lj2=null;for(const{v,ws}of sem){if(varias&&v.loja!==lj2){lj2=v.loja;html+=`<tr class="loja"><td colspan="${hd.length+2}">${esc(lojaNome(lj2))}</td></tr>`}
+      html+=`<tr><td><b>${esc(v.nome)}</b></td>${ws.map(w=>`<td class="n">Meta ${R(w.meta)}<br>${w.real==null?'<span class="note">sem vendas importadas</span>':`Vendido ${R(w.real)}${w.ateDia<w.ate?` <small class="note">(até dia ${w.ateDia})</small>`:''}<br><b class="${w.pct>=1?'t-ok':w.ateDia<w.ate?'t-mid':'t-no'}">${P(w.pct)}</b>`}</td>`).join('')}${(()=>{const ma=metaAc(v,k,diaRef(v.loja,k)),vd=linha(v,k).vendas;return`<td class="n">Meta ${R(ma)}<br>${vd==null?'<span class="note">sem vendas</span>':`Vendido ${R(vd)}<br><b class="${ma>0&&vd>=ma?'t-ok':'t-no'}">${P(ma>0?vd/ma:null)}</b>`}</td>`})()}</tr>`}
     html+=`</tbody></table></div></div>`}
   return html;
 }
 function pintaMes(){
-  const k=ym(ano,mes);let tm=0,tv=0,bat=0,cm=0,at=0,fe=0;
-  for(const tr of document.querySelectorAll('tr[data-vid]')){const v=S.vend[tr.dataset.vid];if(!v)continue;const l=linha(v,k);
+  const k=ym(ano,mes);let tm=0,tv=0,bat=0,cm=0,at=0,fe=0,tmMes=0;const dias={};for(const lj of lojasVis())dias[lj]=diaRef(lj,k);
+  for(const tr of document.querySelectorAll('tr[data-vid]')){const v=S.vend[tr.dataset.vid];if(!v)continue;const l0=linha(v,k),dia=dias[v.loja]??99,ma=metaAc(v,k,dia);
+    const l={...l0,meta:ma,pct:ma>0&&l0.vendas!=null?l0.vendas/ma:null,res:!(ma>0)?'Sem meta':l0.vendas==null?'Aguardando':l0.vendas>=ma?'BATEU':'NÃO BATEU'};
     const c=n=>tr.querySelector(`[data-c="${n}"]`);
-    c('meta').textContent=l.meta>0?R(l.meta):'Sem meta';
+    c('meta').innerHTML=ma>0?R(ma)+(ma<l0.meta?`<br><small class="note">do mês: ${R(l0.meta)}</small>`:''):'Sem meta';if(l0.meta>0)tmMes+=l0.meta;
     c('pct').innerHTML=l.pct==null?'—':`${P(l.pct)}<div class="bar"><i class="${l.pct>=1?'ok':'no'}" style="width:${Math.min(100,l.pct*100)}%"></i></div>`;
     c('res').innerHTML=tagRes(l.res);c('conv').textContent=P(l.conv);c('ticket').textContent=R(l.ticket);
     if(l.meta>0){tm+=l.meta;cm++;if(l.vendas!=null){tv+=l.vendas}if(l.res==='BATEU')bat++}if(l.at>0&&l.fe!=null){at+=l.at;fe+=l.fe}}
   const atr=convVis().filter(c=>situacao(c)==='ATRASADO').length;
   tv=0;for(const v of vendVis(1)){const l=linha(v,k);if(l.vendas!=null)tv+=l.vendas}
   const ou=lojasVis().reduce((s,lj)=>s+outrasLoja(lj,k),0);tv+=ou;
-  const ml=lojasVis().reduce((s,lj)=>s+metaLoja(lj,k),0);
-  const kp=$('#kpis');if(kp)kp.innerHTML=[[R(ml),(lojasVis().length>1?'Meta das lojas':'Meta da loja')+'<br><small>individuais: '+R(tm)+'</small>'],[R(tv),'Vendido até agora'+(ou?'<br><small>inclui '+R(ou)+' de gerentes e outros</small>':'')],[P(ml>0?tv/ml:null),'% da meta da loja'],[bat+' de '+cm,'Vendedores que bateram'],[P(at>0?fe/at:null),'Conversão'],[`<a href="#conversas" style="color:${atr?'var(--brick)':'inherit'}">${atr}</a>`,'Combinados atrasados']].map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
+  const mlMes=lojasVis().reduce((s,lj)=>s+metaLoja(lj,k),0),ml=lojasVis().reduce((s,lj)=>s+metaLojaAc(lj,k,dias[lj]),0),dmin=Math.min(...Object.values(dias)),parcial=ml<mlMes-0.005;
+  const th=$('#thMeta');if(th)th.innerHTML=parcial?`Meta até dia ${String(dmin).padStart(2,'0')}<br><small>soma das semanas</small>`:'Meta';
+  const kp=$('#kpis');if(kp)kp.innerHTML=[[R(ml),(lojasVis().length>1?'Meta das lojas':'Meta da loja')+(parcial?` até dia ${String(dmin).padStart(2,'0')}<br><small>do mês: ${R(mlMes)}</small>`:'')+(parcial?'':'<br><small>individuais: '+R(tm)+'</small>')],[R(tv),'Vendido até agora'+(ou?'<br><small>inclui '+R(ou)+' de gerentes e outros</small>':'')],[P(ml>0?tv/ml:null),'% da meta da loja'],[bat+' de '+cm,'Vendedores que bateram'],[P(at>0?fe/at:null),'Conversão'],[`<a href="#conversas" style="color:${atr?'var(--brick)':'inherit'}">${atr}</a>`,'Combinados atrasados']].map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 }
 
 function telaMetas(){
@@ -364,7 +372,7 @@ function telaMetas(){
   h+=`<div class="panel"><h2>Meta das lojas em ${ymNome(k)}</h2><div class="grid f">${lojas.map(l=>{const x=S.mloja[l.id+'_'+k];return`<label>${esc(l.nome)}<input data-ml="${esc(l.id)}" ${ehNey()?'':'disabled'} inputmode="decimal" value="${x&&x.meta>0?esc(BR(x.meta)):''}" placeholder="Sem meta lançada (usa a soma: ${esc(R(somaInd(l.id,k)))})"></label>`}).join('')}</div><p class="note">${ehNey()?'Vem do PDF na importação. Pode corrigir aqui.':'As metas são lançadas pelo Claudiney todo mês.'}</p></div>`;
   h+=`<div class="panel"><h2>Metas gravadas em ${ymNome(k)}</h2>`;
   for(const l of lojas){const rl=rows.filter(m=>m.loja===l.id);if(!rl.length)continue;const x=S.mloja[l.id+'_'+k],mlj=x&&x.meta>0?x.meta:null,si=rl.reduce((s,m)=>s+(m.meta||0),0),ws=(rl.find(m=>m.semanas)||{}).semanas||[];
-    h+=`${lojas.length>1?`<h3 style="margin:14px 0 8px">${esc(l.nome)}</h3>`:''}<div class="kpis metaloja"><div class="kpi destaque"><b>${mlj?R(mlj):'—'}</b><span>Meta da loja${mlj?'':' (não lançada)'}</span></div><div class="kpi"><b>${R(si)}</b><span>Soma das metas individuais</span></div></div><div class="kpis metasem">${ws.map((w,j)=>`<div class="kpi"><b>${R(rl.reduce((s,m)=>s+((m.semanas||[])[j]?.meta||0),0))}</b><span>${j+1}ª semana · dia ${w.de} a ${j===ws.length-1?'fim':w.ate}</span></div>`).join('')}</div>`}
+    h+=`${lojas.length>1?`<h3 style="margin:14px 0 8px">${esc(l.nome)}</h3>`:''}<div class="kpis metaloja"><div class="kpi destaque"><b>${mlj?R(mlj):'—'}</b><span>Meta da loja${mlj?'':' (não lançada)'}</span></div><div class="kpi"><b>${R(si)}</b><span>Soma das metas individuais</span></div></div><div class="kpis metasem">${ws.map((w,j)=>`<div class="kpi"><b>${R(rl.reduce((s,m)=>s+((m.semanas||[])[j]?.meta||0),0))}</b><span>${j+1}ª semana · dia ${w.de} a ${j===ws.length-1?'fim':w.ate}${j?`<br><small>acumulado até aqui: ${R(rl.reduce((s,m)=>s+(m.semanas||[]).slice(0,j+1).reduce((t,x)=>t+(x.meta||0),0),0))}</small>`:''}</span></div>`).join('')}</div>`}
   if(!rows.length)h+=`<p class="note">Nenhuma meta gravada para este mês${lojas.length>1?'':' nesta loja'}.</p>`;
   else{h+=`<div class="scroll"><table class="stack"><thead><tr><th>Loja</th><th>Nome no PDF</th><th>Vendedor</th><th class="n">Part. %</th><th class="n">Meta do mês</th>${rows.some(m=>m.semanas)?(rows.find(m=>m.semanas).semanas.map((w,i)=>`<th class="n">${i+1}ª semana<br><small>${w.de} a ${w.ate}</small></th>`).join('')):''}</tr></thead><tbody>`+rows.map(m=>{const v=m.vendedorId?S.vend[m.vendedorId]:Object.values(S.vend).find(x=>x.loja===m.loja&&norm(x.nomeRelatorio)===norm(m.nomeRel));return`<tr><td>${esc(lojaNome(m.loja))}</td><td>${esc(m.nomeRel)}</td><td>${v?esc(v.nome):'<span class="tag t-no">Não ligado</span>'}</td><td class="n">${esc((m.part??0).toLocaleString('pt-BR'))}</td><td class="n">${R(m.meta)}</td>${(m.semanas||[]).map(w=>`<td class="n">${R(w.meta)}</td>`).join('')}</tr>`}).join('')+`</tbody></table></div><p class="note">Total do mês: <b>${R(rows.reduce((s,m)=>s+(m.meta||0),0))}</b>${rows.some(m=>m.semanas)?' · por semana: '+rows.find(m=>m.semanas).semanas.map((w,j)=>`${j+1}ª ${R(rows.reduce((s,m)=>s+((m.semanas||[])[j]?.meta||0),0))}`).join(' · '):''}</p>`}
   return h+`</div>`;

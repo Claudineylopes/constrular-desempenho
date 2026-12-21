@@ -74,6 +74,10 @@ button.sm{min-height:34px;padding:4px 10px;font-size:14px}
 .kpi{padding:14px 18px;border-right:1px solid var(--line)}
 .kpi b{display:block;font-size:clamp(16px,1.5vw,20px);white-space:nowrap}
 .kpi span{font-size:12.5px;color:var(--mute)}
+.vend{max-width:560px;margin:0 auto}.vmeta .vgrande{font-size:44px;font-weight:800;line-height:1;margin:6px 0 8px}.bar.big{height:14px;border-radius:7px}.bar.big i{border-radius:7px}
+.vlin{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.vlin:last-child{border-bottom:0}
+.vsem{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.vsem:last-child{border-bottom:0}.vsem small{display:block}
+.vconv{padding:12px 0;border-bottom:1px solid var(--line)}.vconv:last-child{border-bottom:0}.vconv-h{display:flex;justify-content:space-between;gap:8px}.vconv p{margin:8px 0 0}.vconv .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.vconv .tag{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:1px 6px}
 .totsem td{background:var(--soft);border-top:2px solid #da251c}
 .kpi.destaque{background:#da251c;color:#fff;}.metaloja{margin-bottom:0;border-bottom:0;border-radius:8px 8px 0 0}.metasem{border-radius:0 0 8px 8px}.metasem .kpi b{font-size:clamp(18px,1.8vw,22px)}.kpi.destaque span{color:#ffe3e0}.kpi.destaque b{font-size:clamp(24px,2.6vw,32px)}
 .scroll{overflow-x:auto}
@@ -161,7 +165,8 @@ const geral=()=>S.geral||{lojas:[],limMeta:5,limConv:3};
 const lojaNome=id=>(geral().lojas.find(l=>l.id===id)||{nome:'Loja '+id}).nome;
 const ehNey=()=>papel&&papel.tipo==='ney'&&verComo==='ney';
 const ehGeral=()=>papel&&papel.tipo==='geral';
-const lojasVis=()=>{const ls=geral().lojas.map(l=>l.id);if(!papel)return[];if(papel.tipo==='gerente')return[papel.loja];if(verComo!=='ney')return[verComo];return fLoja?[fLoja]:ls};
+const ehVend=()=>papel&&papel.tipo==='vendedor';
+const lojasVis=()=>{const ls=geral().lojas.map(l=>l.id);if(!papel)return[];if(papel.tipo==='gerente'||papel.tipo==='vendedor')return[papel.loja];if(verComo!=='ney')return[verComo];return fLoja?[fLoja]:ls};
 const vendVis=(todos)=>Object.values(S.vend).filter(v=>lojasVis().includes(v.loja)&&(todos||v.situacao!=='Inativo')).sort((a,b)=>a.loja.localeCompare(b.loja)||a.nome.localeCompare(b.nome));
 
 async function save(col,id,data){data={...data,id};S[col][id]=data;const{error}=await sb.from(COLS[col]).upsert({id,loja:data.loja,data,atualizado_em:new Date().toISOString()});if(error)aviso('Não foi possível salvar: '+error.message)}
@@ -208,7 +213,7 @@ const treinVis=()=>Object.values(S.trein).filter(c=>{const v=S.vend[c.vendedorId
 /* ---------- cabeçalho ---------- */
 const ROTAS=[['mes','Mês'],['metas','Importar metas e vendas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['reunioes','Reuniões'],['atas','Pesquisar atas'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários'],['avisos','Avisos']];
 function header(){
-  $('#nav').innerHTML=ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[0]==='metas'&&!ehNey()?'Importar vendas':r[1]}${r[0]==='avisos'&&papel?(n=>n?` <span class="badge">${n}</span>`:'')(avNovos().length):''}</a>`).join('');
+  $('#nav').innerHTML=ehVend()?`<a href="#minha" class="on">Minha área</a>`:ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[0]==='metas'&&!ehNey()?'Importar vendas':r[1]}${r[0]==='avisos'&&papel?(n=>n?` <span class="badge">${n}</span>`:'')(avNovos().length):''}</a>`).join('');
   const g=geral();
   $('#fMes').innerHTML=MES.map((m,i)=>`<option value="${i+1}" ${i+1===mes?'selected':''}>${m}</option>`).join('');
   const anos=[];for(let a=2025;a<=Math.max(2028,now.getFullYear()+1);a++)anos.push(a);
@@ -216,9 +221,9 @@ function header(){
   $('#lbLoja').classList.toggle('hidden',!ehNey()&&!ehGeral());
   $('#fLoja').innerHTML=`<option value="">Todas as lojas</option>`+g.lojas.map(l=>`<option value="${esc(l.id)}" ${fLoja===l.id?'selected':''}>${esc(l.nome)}</option>`).join('');
   if(papel&&papel.tipo==='ney'){$('#lbVer').classList.remove('hidden');$('#verComo').innerHTML=`<option value="ney">${esc(perfil?perfil.nome:'Administrador')} (todas as lojas)</option>`+g.lojas.map(l=>`<option value="${esc(l.id)}" ${verComo===l.id?'selected':''}>Gerente da ${esc(l.nome)}</option>`).join('')}
-  $('#quem').textContent=!papel?'Constrular':(perfil?perfil.nome+' · ':'')+(ehNey()?'visão geral das lojas':ehGeral()?'gerente geral · todas as lojas':lojaNome(lojasVis()[0])+(verComo!=='ney'?' (simulação de gerente)':''));
+  $('#quem').textContent=!papel?'Constrular':ehVend()?(perfil?perfil.nome+' · ':'')+'vendedor · '+lojaNome(papel.loja):(perfil?perfil.nome+' · ':'')+(ehNey()?'visão geral das lojas':ehGeral()?'gerente geral · todas as lojas':lojaNome(lojasVis()[0])+(verComo!=='ney'?' (simulação de gerente)':''));
   letreiro();
-  $('#contaBox').classList.toggle('hidden',!papel);document.querySelector('.ctl').style.display=papel?'':'none';$('#nav').style.display=papel?'':'none';
+  $('#contaBox').classList.toggle('hidden',!papel);$('#btImprimir').style.display=ehVend()?'none':'';document.querySelector('.ctl').style.display=papel?'':'none';$('#nav').style.display=papel?'':'none';
 }
 
 /* ---------- avisos ---------- */
@@ -310,12 +315,26 @@ function abrirAviso(a,e){if(!a)return;e&&e.preventDefault();avMarca(a);
   if((ehNey()||ehGeral())&&verComo==='ney'&&a.loja&&lojasVis().length>1)fLoja=a.loja;
   const r=a.link.slice(1);if(location.hash.slice(1)===r){route=r;render();}else location.hash=r;
   setTimeout(()=>{const m=$('#main');m&&m.scrollIntoView({behavior:'smooth'})},50)}
-function letreiro(){const el=$('#letreiro');if(!papel){el.classList.add('hidden');return}
+function letreiro(){const el=$('#letreiro');if(!papel||ehVend()){el.classList.add('hidden');return}
   ltLista=avNovos();if(!ltLista.length){el.classList.remove('hidden');el.className='';$('#ltTit').textContent='Avisos';$('#ltTxt').textContent=avAtivos().length?'Nenhum aviso novo. Os que você já viu e ainda não foram respondidos estão na aba Avisos.':'Tudo em dia. Nenhum aviso agora.';$('#ltPos').textContent='';return}
   el.classList.remove('hidden');if(ltI>=ltLista.length)ltI=0;mostraLt();if(!ltTimer)ltTimer=setInterval(()=>{if(!ltLista.length)return;ltI=(ltI+1)%ltLista.length;const t=$('#ltTxt');t.style.opacity=0;setTimeout(()=>{mostraLt();t.style.opacity=1},400)},6000)}
 function mostraLt(){const a=ltLista[ltI];if(!a)return;const el=$('#letreiro'),varias=lojasVis().length>1;el.className=a.nivel;el.href=a.link;
   $('#ltTit').textContent=a.grupo==='positivo'?'Destaque':a.grupo==='desemp'?'Aviso de desempenho':'Aviso de prazo';
   $('#ltTxt').textContent=(varias?lojaNome(a.loja)+': ':'')+a.texto;$('#ltPos').textContent=`${ltI+1} de ${ltLista.length} · clique para abrir`}
+/* ---------- área do vendedor (celular) ---------- */
+function telaVendedor(){const v=S.vend[papel.vid];if(!v)return`<div class="panel"><h2>Minha área</h2><p class="note">Seu usuário ainda não está ligado a um vendedor. Fale com o seu gerente.</p></div>`;
+  const k=ym(ano,mes),l=linha(v,k),ws=semanasDe(v,k)||[],falta=l.meta>0&&l.vendas!=null?Math.max(0,l.meta-l.vendas):null;
+  let h=`<div class="vend"><div class="panel vmeta"><h2>Minha meta · ${ymNome(k)}</h2>${l.meta>0?`<div class="vgrande">${P(l.pct)}</div><div class="bar big"><i class="${l.pct>=1?'ok':'no'}" style="width:${Math.min(100,(l.pct||0)*100)}%"></i></div>
+    <div class="vlin"><span>Meta do mês</span><b>${R(l.meta)}</b></div><div class="vlin"><span>Vendido até agora</span><b>${R(l.vendas)}</b></div>
+    ${falta!=null?`<div class="vlin"><span>${falta>0?'Falta para a meta':'Meta batida!'}</span><b class="${falta>0?'t-no':'t-ok'}">${falta>0?R(falta):'🎉'}</b></div>`:''}
+    <div class="vlin"><span>Vendas fechadas</span><b>${l.fe??'—'}</b></div><div class="vlin"><span>Ticket médio</span><b>${R(l.ticket)}</b></div>`:'<p class="note">A meta deste mês ainda não foi lançada.</p>'}</div>`;
+  if(ws.length)h+=`<div class="panel"><h2>Metas por semana</h2>${ws.map(w=>`<div class="vsem"><div><b>${w.n}ª semana</b><small class="note">dia ${String(w.de).padStart(2,'0')} a ${String(w.ate).padStart(2,'0')}</small></div><div class="n">Meta ${R(w.meta)}<br>${w.real==null?'<span class="note">sem vendas ainda</span>':`Vendido ${R(w.real)} · <b class="${w.pct>=1?'t-ok':'t-no'}">${P(w.pct)}</b>`}</div></div>`).join('')}</div>`;
+  const an=l.a||{};h+=`<div class="panel"><h2>Anotações do gerente</h2>${an.pontos||an.acoes?`${an.pontos?`<p><b>Pontos de atenção</b><br>${esc(an.pontos).replace(/\n/g,'<br>')}</p>`:''}${an.acoes?`<p><b>Ações combinadas</b><br>${esc(an.acoes).replace(/\n/g,'<br>')}</p>`:''}`:'<p class="note">Nenhuma anotação neste mês.</p>'}</div>`;
+  const cs=Object.values(S.conv).filter(c=>c.vendedorId===v.id).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  h+=`<div class="panel"><h2>Minhas conversas</h2>${cs.length?cs.map(c=>{const st=situacao(c);return`<div class="vconv"><div class="vconv-h"><b>${esc(c.assunto||c.tipo||'Conversa')}</b><small class="note">${dBR(c.data)}</small></div>
+    <div class="tags"><span class="tag">${esc(c.status||'')}</span>${st?`<span class="tag ${st==='ATRASADO'?'t-no':'t-ok'}">${st==='ATRASADO'?'Atrasado':'No prazo'}${c.prazo?' · prazo '+dBR(c.prazo):''}</span>`:''}</div>
+    ${c.conversado?`<p><small class="note">O que foi conversado</small><br>${esc(c.conversado)}</p>`:''}${c.combinado?`<p><small class="note">O que foi combinado</small><br><b>${esc(c.combinado)}</b></p>`:''}${c.resultado?`<p><small class="note">Resultado do retorno</small><br>${esc(c.resultado)}</p>`:''}</div>`}).join(''):'<p class="note">Nenhuma conversa registrada.</p>'}</div></div>`;
+  return h}
 /* ---------- telas ---------- */
 function telaMes(){
   const k=ym(ano,mes),vs=vendVis(1).filter(v=>v.situacao!=='Inativo'||(v.inativoDesde&&k<v.inativoDesde));let html='';
@@ -668,10 +687,11 @@ async function enviarReuniao(){const m=$('#aMsg'),bt=$('#aBtn'),files=[...$('#aA
   catch(e){m.textContent='Não foi possível enviar: '+(e.message||e);bt.disabled=false}}
 
 /* ---------- render ---------- */
-function render(){if(papel&&route==='acessos'&&!ehNey())route='mes';header();const m=$('#main');
+function render(){if(papel&&route==='acessos'&&!ehNey())route='mes';if(ehVend()&&route!=='senha')route='minha';header();const m=$('#main');
   if(!papel){m.innerHTML=telaLogin(loginMsg);return}
   let banner='';
   if(route==='senha'){m.innerHTML=telaMinhaSenha();return}
+  if(ehVend()){m.innerHTML=telaVendedor();return}
   const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos,atas:telaAtas,reunioes:telaReunioes,avisos:telaAvisos}[route]||telaMes;
   m.innerHTML=banner+t();dados()}
 let loginMsg='';
@@ -771,7 +791,7 @@ async function entrar(){
   const{data:{user}}=await sb.auth.getUser();if(!user){papel=null;return render()}
   meuId=user.id;const{data:p}=await sb.from('perfis').select('*').eq('user_id',user.id).maybeSingle();
   if(!p){await sb.auth.signOut();papel=null;loginMsg='Usuário sem perfil. Fale com o Claudiney.';return render()}
-  perfil=p;papel=p.papel==='admin'?{tipo:'ney'}:p.papel==='geral'?{tipo:'geral'}:{tipo:'gerente',loja:p.loja};verComo='ney';
+  perfil=p;papel=p.papel==='admin'?{tipo:'ney'}:p.papel==='geral'?{tipo:'geral'}:p.papel==='vendedor'?{tipo:'vendedor',loja:p.loja,vid:p.vendedor_id}:{tipo:'gerente',loja:p.loja};verComo='ney';
   $('#main').innerHTML='<p class="note">Carregando dados…</p>';header();
   try{await carregar()}catch(e){$('#main').innerHTML='<div class="banner">Não foi possível carregar os dados ('+esc(e.message||e)+'). Recarregue a página.</div>';return}
   render()}

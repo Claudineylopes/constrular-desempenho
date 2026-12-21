@@ -74,6 +74,7 @@ button.sm{min-height:34px;padding:4px 10px;font-size:14px}
 .kpi{padding:14px 18px;border-right:1px solid var(--line)}
 .kpi b{display:block;font-size:clamp(16px,1.5vw,20px);white-space:nowrap}
 .kpi span{font-size:12.5px;color:var(--mute)}
+.chkl{flex-direction:row!important;align-items:center;gap:8px!important}.chkl input{width:auto;min-height:0}
 .vend{max-width:560px;margin:0 auto}.vmeta .vgrande{font-size:44px;font-weight:800;line-height:1;margin:6px 0 8px}.bar.big{height:14px;border-radius:7px}.bar.big i{border-radius:7px}
 .vlin{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.vlin:last-child{border-bottom:0}
 .vsem{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.vsem:last-child{border-bottom:0}.vsem small{display:block}
@@ -154,7 +155,7 @@ const dBR=s=>s?s.split('-').reverse().join('/'):'—';
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const titulo=s=>String(s||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
 
-const S={ciente:{},geral:null,vend:{},metas:{},mloja:{},acomp:{},conv:{},trein:{},atas:{},usuarios:[]};
+const S={ciente:{},nota:{},acVend:null,geral:null,vend:{},metas:{},mloja:{},acomp:{},conv:{},trein:{},atas:{},usuarios:[]};
 const COLS={vend:'vendedores',metas:'metas',mloja:'metas_loja',acomp:'acompanhamento',conv:'conversas',trein:'treinamentos',atas:'atas'};
 const SB_URL='https://vgeoacnvjlvxpuqffjnf.supabase.co',SB_KEY='sb_publishable_DAIrXkRE_WuQT7LMhYHiow__wJxv28f',DOM='@constrular.local';
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -321,6 +322,12 @@ function letreiro(){const el=$('#letreiro');if(!papel||ehVend()){el.classList.ad
 function mostraLt(){const a=ltLista[ltI];if(!a)return;const el=$('#letreiro'),varias=lojasVis().length>1;el.className=a.nivel;el.href=a.link;
   $('#ltTit').textContent=a.grupo==='positivo'?'Destaque':a.grupo==='desemp'?'Aviso de desempenho':'Aviso de prazo';
   $('#ltTxt').textContent=(varias?lojaNome(a.loja)+': ':'')+a.texto;$('#ltPos').textContent=`${ltI+1} de ${ltLista.length} · clique para abrir`}
+/* anotações do mês: ficam em linha própria (tabela conversas, tipo 'nota') para poder esconder do vendedor */
+const notaId=(vid,k)=>'nota_'+vid+'_'+k;
+function notaDe(vid,k){const n=S.nota[notaId(vid,k)];if(n)return n;const a=S.acomp[vid+'_'+k]||{};return{pontos:a.pontos||'',acoes:a.acoes||'',privada:false}}
+async function salvaNota(vid,k,campo,val){const v=S.vend[vid];if(!v)return;const id=notaId(vid,k),n={...notaDe(vid,k),tipo:'nota',vendedorId:vid,loja:v.loja,ym:k,[campo]:val,id};
+  S.nota[id]=n;const{error}=await sb.from('conversas').upsert({id,loja:v.loja,data:n,atualizado_em:new Date().toISOString()});if(error){aviso('Não foi possível salvar: '+error.message);return}
+  const a=S.acomp[vid+'_'+k];if(a&&(a.pontos||a.acoes)){const c={...a};delete c.pontos;delete c.acoes;await save('acomp',vid+'_'+k,c)}}
 /* ---------- área do vendedor (celular) ---------- */
 function telaVendedor(){const v=S.vend[papel.vid];if(!v)return`<div class="panel"><h2>Minha área</h2><p class="note">Seu usuário ainda não está ligado a um vendedor. Fale com o seu gerente.</p></div>`;
   const k=ym(ano,mes),l=linha(v,k),ws=semanasDe(v,k)||[],falta=l.meta>0&&l.vendas!=null?Math.max(0,l.meta-l.vendas):null;
@@ -329,8 +336,8 @@ function telaVendedor(){const v=S.vend[papel.vid];if(!v)return`<div class="panel
     ${falta!=null?`<div class="vlin"><span>${falta>0?'Falta para a meta':'Meta batida!'}</span><b class="${falta>0?'t-no':'t-ok'}">${falta>0?R(falta):'🎉'}</b></div>`:''}
     <div class="vlin"><span>Vendas fechadas</span><b>${l.fe??'—'}</b></div><div class="vlin"><span>Ticket médio</span><b>${R(l.ticket)}</b></div>`:'<p class="note">A meta deste mês ainda não foi lançada.</p>'}</div>`;
   if(ws.length)h+=`<div class="panel"><h2>Metas por semana</h2>${ws.map(w=>`<div class="vsem"><div><b>${w.n}ª semana</b><small class="note">dia ${String(w.de).padStart(2,'0')} a ${String(w.ate).padStart(2,'0')}</small></div><div class="n">Meta ${R(w.meta)}<br>${w.real==null?'<span class="note">sem vendas ainda</span>':`Vendido ${R(w.real)} · <b class="${w.pct>=1?'t-ok':'t-no'}">${P(w.pct)}</b>`}</div></div>`).join('')}</div>`;
-  const an=l.a||{};h+=`<div class="panel"><h2>Anotações do gerente</h2>${an.pontos||an.acoes?`${an.pontos?`<p><b>Pontos de atenção</b><br>${esc(an.pontos).replace(/\n/g,'<br>')}</p>`:''}${an.acoes?`<p><b>Ações combinadas</b><br>${esc(an.acoes).replace(/\n/g,'<br>')}</p>`:''}`:'<p class="note">Nenhuma anotação neste mês.</p>'}</div>`;
-  const cs=Object.values(S.conv).filter(c=>c.vendedorId===v.id).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  const an0=notaDe(v.id,k),an=an0.privada?{}:an0;h+=`<div class="panel"><h2>Anotações do gerente</h2>${an.pontos||an.acoes?`${an.pontos?`<p><b>Pontos de atenção</b><br>${esc(an.pontos).replace(/\n/g,'<br>')}</p>`:''}${an.acoes?`<p><b>Ações combinadas</b><br>${esc(an.acoes).replace(/\n/g,'<br>')}</p>`:''}`:'<p class="note">Nenhuma anotação neste mês.</p>'}</div>`;
+  const cs=Object.values(S.conv).filter(c=>c.vendedorId===v.id&&!c.privada).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
   h+=`<div class="panel"><h2>Minhas conversas</h2>${cs.length?cs.map(c=>{const st=situacao(c);return`<div class="vconv"><div class="vconv-h"><b>${esc(c.assunto||c.tipo||'Conversa')}</b><small class="note">${dBR(c.data)}</small></div>
     <div class="tags"><span class="tag">${esc(c.status||'')}</span>${st?`<span class="tag ${st==='ATRASADO'?'t-no':'t-ok'}">${st==='ATRASADO'?'Atrasado':'No prazo'}${c.prazo?' · prazo '+dBR(c.prazo):''}</span>`:''}</div>
     ${c.conversado?`<p><small class="note">O que foi conversado</small><br>${esc(c.conversado)}</p>`:''}${c.combinado?`<p><small class="note">O que foi combinado</small><br><b>${esc(c.combinado)}</b></p>`:''}${c.resultado?`<p><small class="note">Resultado do retorno</small><br>${esc(c.resultado)}</p>`:''}</div>`}).join(''):'<p class="note">Nenhuma conversa registrada.</p>'}</div></div>`;
@@ -350,8 +357,8 @@ function telaMes(){
     <td class="n"><input class="qt" inputmode="numeric" id="in-${esc(id)}-fech" data-f="fech" value="${l.fe??''}" aria-label="Vendas fechadas"></td>
     <td class="n" data-c="conv"></td><td class="n" data-c="ticket"></td>
     <td><select data-f="aval" id="in-${esc(id)}-aval" aria-label="Avaliação">${AVAL.map(a=>`<option ${a===(l.a.aval||'')?'selected':''}>${a}</option>`).join('')}</select></td>
-    <td><button class="ghost sm" data-act="obs" data-id="${esc(id)}">Anotações${l.a.pontos||l.a.acoes?' •':''}</button></td></tr>
-    <tr class="obs hidden" id="obs-${esc(id)}"><td colspan="11"><div class="grid f"><label>Pontos de atenção / ocorrência<textarea data-f="pontos" data-vid="${esc(id)}">${esc(l.a.pontos||'')}</textarea></label><label>Ações combinadas / acompanhamento<textarea data-f="acoes" data-vid="${esc(id)}">${esc(l.a.acoes||'')}</textarea></label></div></td></tr>`}
+    <td><button class="ghost sm" data-act="obs" data-id="${esc(id)}">Anotações${(n=>n.pontos||n.acoes?(n.privada?' 🔒':' •'):'')(notaDe(id,k))}</button></td></tr>
+    <tr class="obs hidden" id="obs-${esc(id)}"><td colspan="11"><div class="grid f"><label>Pontos de atenção / ocorrência<textarea data-nota="pontos" data-vid="${esc(id)}">${esc(notaDe(id,k).pontos||'')}</textarea></label><label>Ações combinadas / acompanhamento<textarea data-nota="acoes" data-vid="${esc(id)}">${esc(notaDe(id,k).acoes||'')}</textarea></label><label class="chkl"><input type="checkbox" data-nota="privada" data-vid="${esc(id)}" ${notaDe(id,k).privada?'checked':''}> Só o gerente vê (não aparece para o vendedor)</label></div></td></tr>`}
   html+=`</tbody></table></div></div>`;
   const sem=vs.map(v=>({v,ws:semanasDe(v,k)})).filter(x=>x.ws);
   if(sem.length){const hd=sem[0].ws;
@@ -519,13 +526,14 @@ function telaConversas(){const r=!editConv&&rascunho&&rascunho.rota==='conversas
   <label class="wide">O que foi combinado<textarea id="cComb">${esc(c.combinado||'')}</textarea></label>
   <label>Responsável<input id="cResp" value="${esc(c.responsavel||'')}"></label><label>Prazo<input type="date" id="cPrazo" value="${esc(c.prazo||'')}"></label>
   <label>Status<select id="cStatus">${opts(STATUS,c.status)}</select></label><label>Data do retorno<input type="date" id="cRet" value="${esc(c.dataRetorno||'')}"></label>
-  <label class="wide">Resultado do retorno<textarea id="cRes">${esc(c.resultado||'')}</textarea></label></div>
+  <label class="wide">Resultado do retorno<textarea id="cRes">${esc(c.resultado||'')}</textarea></label>
+  <label class="wide chkl"><input type="checkbox" id="cPriv" ${c.privada?'checked':''}> Só o gerente vê (esta conversa não aparece para o vendedor)</label></div>
   <div class="acts"><button>${editConv?'Salvar alterações':'Registrar'}</button>${editConv?'<button type="button" class="ghost" data-act="cancConv">Cancelar</button>':''}</div></form>
   <div><div class="panel"><div class="grid f"><label>Vendedor<select id="flV"><option value="">Todos</option>${vendVis(1).map(v=>`<option value="${esc(v.id)}">${esc(v.nome)}</option>`).join('')}</select></label><label>Mostrar<select id="flS"><option value="">Todas</option><option value="abertos">Combinados em aberto</option><option value="atrasados">Só atrasados</option></select></label></div></div><div class="cards" id="lsConv"></div></div></div>`}
 function listaConversas(){const el=$('#lsConv');if(!el)return;const fv=$('#flV').value,fs=$('#flS').value;
   let cs=convVis().filter(c=>(!fv||c.vendedorId===fv)&&(!fs||(fs==='atrasados'?situacao(c)==='ATRASADO':!['Concluído','Cancelado'].includes(c.status)))).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
   el.innerHTML=cs.length?cs.map(c=>{const v=S.vend[c.vendedorId],st=situacao(c);return`<article class="card"><div class="hd"><h3>${esc(v.nome)} · ${esc(c.assunto)}</h3><span class="note">${dBR(c.data)} · ${esc(c.tipo)}</span></div>
-  <div class="acts" style="margin-top:6px"><span class="tag t-mid">${esc(c.status)}</span>${st?`<span class="tag ${st==='ATRASADO'?'t-no':'t-ok'}">${st}${c.prazo?' · prazo '+dBR(c.prazo):''}</span>`:''}</div>
+  <div class="acts" style="margin-top:6px"><span class="tag t-mid">${esc(c.status)}</span>${c.privada?'<span class="tag">🔒 Só gerente</span>':'<span class="tag">Vendedor vê</span>'}${st?`<span class="tag ${st==='ATRASADO'?'t-no':'t-ok'}">${st}${c.prazo?' · prazo '+dBR(c.prazo):''}</span>`:''}</div>
   <dl>${c.conversado?`<dt>Conversado</dt><dd>${esc(c.conversado)}</dd>`:''}${c.combinado?`<dt>Combinado</dt><dd>${esc(c.combinado)}${c.responsavel?' (resp.: '+esc(c.responsavel)+')':''}</dd>`:''}${c.resultado?`<dt>Retorno ${dBR(c.dataRetorno)}</dt><dd>${esc(c.resultado)}</dd>`:''}</dl>
   <div class="acts"><button class="ghost sm" data-act="editConv" data-id="${esc(c.id)}">Editar / dar retorno</button>${confirmDel===c.id?`<button class="red sm" data-act="delConv" data-id="${esc(c.id)}">Confirmar exclusão</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(c.id)}">Excluir</button>`}</div></article>`}).join(''):'<p class="note panel">Nenhuma conversa registrada com esse filtro.</p>'}
 
@@ -622,8 +630,19 @@ function textoRel(){const rows=resumoAno(),lv=lojasVis();let t=`RESUMO ANUAL ${a
 function telaEquipe(){const vs=vendVis(1).sort((a,b)=>(a.situacao==='Inativo')-(b.situacao==='Inativo'));const lojas=(ehNey()||ehGeral())?geral().lojas:geral().lojas.filter(l=>lojasVis().includes(l.id));
   return`<div class="panel"><h2>Equipe</h2><p class="note">Quando um vendedor sai da loja, use <b>Inativar</b>: ele some do acompanhamento a partir do mês atual, mas metas, vendas, conversas e treinamentos dele continuam guardados e aparecem nos relatórios e nos meses anteriores.</p><p class="note">"Nome no PDF de metas" é como o nome aparece no PDF; é por ele que a meta entra sozinha. A importação preenche isso quando você liga a linha ao vendedor.</p><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Loja</th><th>Situação</th><th>Nome no PDF de metas</th><th>Admissão</th><th>Observação</th><th></th></tr></thead><tbody>`+
   vs.map(v=>`<tr data-eq="${esc(v.id)}" ${v.situacao==='Inativo'?'style="opacity:.6"':''}><td><input data-e="nome" value="${esc(v.nome)}"></td><td><select data-e="loja" ${ehNey()?'':'disabled'}>${geral().lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===v.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></td><td><select data-e="situacao">${opts(['Ativo','Período inicial','Férias / afastado','Inativo'],v.situacao)}</select></td><td><input data-e="nomeRelatorio" value="${esc(v.nomeRelatorio||'')}"></td><td><input type="date" data-e="admissao" value="${esc(v.admissao||'')}"></td><td><input data-e="obs" value="${esc(v.obs||'')}"></td><td>${v.situacao==='Inativo'?`<button class="ghost sm" data-act="reativar" data-id="${esc(v.id)}">Reativar</button>`:`<button class="ghost sm" data-act="inativar" data-id="${esc(v.id)}">Inativar</button>`}</td></tr>`).join('')+
-  `</tbody></table></div><form id="fNovo" class="grid f" style="margin-top:16px"><label>Novo vendedor<input id="nNome" required placeholder="Nome"></label><label>Loja<select id="nLoja">${lojas.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select></label><label>Nome no PDF (opcional)<input id="nRel"></label><label>&nbsp;<button>Adicionar</button></label></form></div>`}
+  `</tbody></table></div><form id="fNovo" class="grid f" style="margin-top:16px"><label>Novo vendedor<input id="nNome" required placeholder="Nome"></label><label>Loja<select id="nLoja">${lojas.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select></label><label>Nome no PDF (opcional)<input id="nRel"></label><label>&nbsp;<button>Adicionar</button></label></form></div>`+painelAcVend()}
 
+/* acesso dos vendedores pelo celular (admin e gerente da loja) */
+const podeAcVend=()=>ehNey()||(papel&&papel.tipo==='gerente');
+let acNovo=null,acSenha={};
+async function carregaAcVend(){const r=await fn({acao:'listarVend'});S.acVend=r&&r.usuarios||[];if(route==='equipe')render()}
+const sugUser=n=>norm(n.split(' ')[0]).toLowerCase().replace(/[^a-z0-9]/g,'');
+const senhaNova=()=>{const c='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<8;i++)s+=c[Math.floor(Math.random()*c.length)];return s.slice(0,4)+'-'+s.slice(4)};
+function painelAcVend(){if(!podeAcVend())return'';if(S.acVend==null){carregaAcVend();return`<div class="panel"><h2>Acesso dos vendedores pelo celular</h2><p class="note">Carregando…</p></div>`}
+  const vs=vendVis().filter(v=>v.situacao!=='Inativo');
+  return`<div class="panel"><h2>Acesso dos vendedores pelo celular</h2><p class="note">O vendedor entra no mesmo endereço do sistema, com o usuário e a senha criados aqui, e vê só a meta dele, as metas por semana, as anotações e as conversas (menos as marcadas "Só o gerente vê"). Passe a senha para ele; ele pode trocar em "Minha senha".</p><div class="scroll"><table class="stack"><thead><tr><th>Vendedor</th>${lojasVis().length>1?'<th>Loja</th>':''}<th>Acesso</th><th></th></tr></thead><tbody>${vs.map(v=>{const u=S.acVend.find(x=>x.vendedor_id===v.id);
+    return`<tr><td><b>${esc(v.nome)}</b></td>${lojasVis().length>1?`<td>${esc(lojaNome(v.loja))}</td>`:''}<td>${u?`Usuário <b>${esc(u.usuario)}</b>${acSenha[u.user_id]?`<br>Nova senha: <b>${esc(acSenha[u.user_id])}</b>`:''}`:acNovo===v.id?`<span style="display:flex;gap:6px;flex-wrap:wrap"><input id="acUser" value="${esc(sugUser(v.nome))}" placeholder="usuário" style="max-width:160px"><input id="acPass" value="${senhaNova()}" style="max-width:120px"></span>`:'<span class="note">sem acesso</span>'}</td>
+    <td>${u?`<button class="ghost sm" data-act="acSenha" data-id="${esc(u.user_id)}">Nova senha</button> ${confirmDel==='ac'+u.user_id?`<button class="red sm" data-act="acRem" data-id="${esc(u.user_id)}">Confirmar</button>`:`<button class="ghost sm" data-act="askDel" data-id="ac${esc(u.user_id)}">Tirar acesso</button>`}`:acNovo===v.id?`<button class="sm" data-act="acCriar" data-id="${esc(v.id)}">Criar</button> <button class="ghost sm" data-act="acCancel">Cancelar</button>`:`<button class="sm" data-act="acNovo" data-id="${esc(v.id)}">Criar acesso</button>`}</td></tr>`}).join('')}</tbody></table></div></div>`}
 function telaAcessos(){const g=geral();
   return`<div class="panel"><h2>Usuários</h2><p class="note">Cada gerente entra com usuário e senha e vê só a filial dele. O gerente geral vê todas as lojas (sem importar metas nem mexer em usuários). O administrador vê e faz tudo.</p><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Filial</th><th>Nova senha</th><th></th></tr></thead><tbody>${S.usuarios.map(u=>`<tr data-uid="${esc(u.user_id)}"><td><input data-u="nome" value="${esc(u.nome)}"></td><td><b>${esc(u.usuario)}</b></td><td><select data-u="papel"><option value="gerente" ${u.papel==='gerente'?'selected':''}>Gerente</option><option value="geral" ${u.papel==='geral'?'selected':''}>Gerente geral (todas as lojas)</option><option value="admin" ${u.papel==='admin'?'selected':''}>Administrador</option></select></td><td><select data-u="loja"><option value="">—</option>${g.lojas.map(l=>`<option value="${esc(l.id)}" ${l.id===u.loja?'selected':''}>${esc(l.nome)}</option>`).join('')}</select></td><td><div style="display:flex;gap:6px"><input data-u="senha" placeholder="mín. 6 caracteres" style="min-width:140px"><button class="ghost sm" data-act="trocaSenha" data-id="${esc(u.user_id)}">Trocar</button></div></td><td>${u.user_id===meuId?'':confirmDel===u.user_id?`<button class="red sm" data-act="remUser" data-id="${esc(u.user_id)}">Confirmar</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(u.user_id)}">Remover</button>`}</td></tr>`).join('')}</tbody></table></div>
   <form id="fUser" class="grid f" style="margin-top:16px"><label>Nome<input id="uNome" required></label><label>Usuário (para entrar)<input id="uUser" required autocapitalize="none" placeholder="ex.: fabiojunior"></label><label>Senha inicial<input id="uSenha" required minlength="6"></label><label>Perfil<select id="uPapel"><option value="gerente">Gerente</option><option value="geral">Gerente geral (todas as lojas)</option><option value="admin">Administrador</option></select></label><label>Filial<select id="uLoja">${g.lojas.map(l=>`<option value="${esc(l.id)}">${esc(l.nome)}</option>`).join('')}</select></label><label>&nbsp;<button>Criar usuário</button></label></form></div>
@@ -728,6 +747,7 @@ M.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='impLoja'){imp.loja=t.value;imp.linhas.forEach(l=>delete l.liga);return telaImport()}
   if(t.id==='impTotal'){imp.total=num(t.value);return}if(t.id==='impMes'){imp.mes=+t.value;return telaImport()}if(t.id==='impAno'){imp.ano=+t.value||ano;return telaImport()}
   if(t.id==='pdf'&&t.files[0])return lerPdf(t.files[0]);
+  if(t.dataset.nota){const k=ym(ano,mes);await salvaNota(t.dataset.vid,k,t.dataset.nota,t.type==='checkbox'?t.checked:t.value);return}
   if(t.dataset.f){const vid=t.dataset.vid||t.closest('tr[data-vid]')?.dataset.vid;const v=S.vend[vid];if(!v)return;const k=ym(ano,mes),id=vid+'_'+k;const a={...(S.acomp[id]||{vendedorId:vid,loja:v.loja,ym:k})};
     const f=t.dataset.f;if(['vendas','atend','fech'].includes(f)){const n=num(t.value);if(t.value.trim()&&n==null){t.style.borderColor='var(--brick)';return}t.style.borderColor='';a[f]=n;if(f==='vendas'){a.vendasManual=true;t.value=BR(n)}if(f==='fech')a.fechManual=true}else a[f]=t.value;a.loja=v.loja;
     await save('acomp',id,a);return pintaMes()}
@@ -739,6 +759,10 @@ M.addEventListener('change',async e=>{const t=e.target;
 });
 M.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
   if(a==='inativar'||a==='reativar'){const v=S.vend[id];if(!v)return;const n={...v};if(a==='inativar'){n.situacao='Inativo';n.inativoDesde=ym(now.getFullYear(),now.getMonth()+1)}else{n.situacao='Ativo';delete n.inativoDesde}await save('vend',id,n);render();return aviso(a==='inativar'?v.nome+' foi inativado. O histórico continua nos relatórios; ele some do acompanhamento a partir deste mês.':v.nome+' voltou a ficar ativo.')}
+  if(a==='acNovo'){acNovo=id;return render()}if(a==='acCancel'){acNovo=null;return render()}
+  if(a==='acCriar'){const u=$('#acUser').value.trim().toLowerCase(),pw=$('#acPass').value.trim();if(!u||pw.length<6){aviso('Usuário e senha (mín. 6 caracteres).');return}b.disabled=true;const r=await fn({acao:'criarVend',vendedor_id:id,usuario:u,senha:pw});b.disabled=false;if(r){acNovo=null;acSenha[r.user_id]=pw;await carregaAcVend();aviso('Acesso criado: usuário '+r.usuario+' · senha '+pw)}return}
+  if(a==='acSenha'){const pw=senhaNova();const r=await fn({acao:'senhaVend',user_id:id,senha:pw});if(r){acSenha[id]=pw;render();aviso('Nova senha: '+pw)}return}
+  if(a==='acRem'){confirmDel=null;const r=await fn({acao:'removerVend',user_id:id});if(r)await carregaAcVend();return}
   if(a==='obs')return $('#obs-'+CSS.escape(id)).classList.toggle('hidden');
   if(a==='gravar')return ehNey()?gravarImport():null;if(a==='cancImp'){imp=null;return render()}
   if(a==='gravarV')return gravarVendas();if(a==='cancImpV'){impV=null;return render()}
@@ -747,7 +771,7 @@ M.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!
   if(a==='editTrein'){editTrein=id;sujos.clear();render();return scrollTo(0,0)}if(a==='cancTrein'){editTrein=null;sujos.clear();return render()}
   if(a==='abrirArq'){const f=(S.atas[id].arquivos||[])[+b.dataset.i];const w=window.open('','_blank');const{data,error}=await sb.storage.from('atas').createSignedUrl(f.path,600);if(error||!data){w&&w.close();aviso('Não foi possível abrir o arquivo.');return}if(w)w.location=data.signedUrl;else location.href=data.signedUrl;return}
   if(a==='delAta'){confirmDel=null;const at=S.atas[id];if(at&&at.arquivos&&at.arquivos.length)await sb.storage.from('atas').remove(at.arquivos.map(f=>f.path));await del('atas',id);return render()}
-  if(a==='askDel'){confirmDel=id;return route==='acessos'?render():dados()}
+  if(a==='askDel'){confirmDel=id;return route==='acessos'||route==='equipe'?render():dados()}
   if(a==='delConv'){confirmDel=null;await del('conv',id);return render()}if(a==='delTrein'){confirmDel=null;const t0=S.trein[id],g=t0&&(t0.grupo||t0.id);await del('trein',id);if(g&&!Object.values(S.trein).some(x=>(x.grupo||x.id)===g)){const at=Object.values(S.atas).find(x=>x.tipo==='treinamento'&&x.grupo===g);if(at){if(at.arquivos&&at.arquivos.length)await sb.storage.from('atas').remove(at.arquivos.map(f=>f.path));await del('atas',at.id)}}return render()}
   if(a==='copiar'){try{await navigator.clipboard.writeText(textoRel());b.textContent='Copiado'}catch(_){b.textContent='Não foi possível copiar'}return}
   if(a==='trocaSenha'){const inp=b.closest('tr').querySelector('[data-u=senha]');const r=await fn({acao:'senha',user_id:id,senha:inp.value});if(r){inp.value='';aviso('Senha trocada.')}return}
@@ -755,7 +779,7 @@ M.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!
 });
 M.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,v=s=>$(s).value.trim();
   if(f.id==='fConv'){const rz=rascunho&&rascunho.rota==='conversas'&&!editConv?rascunho:null;const id=editConv||rid();const vend=S.vend[v('#cVend')];if(!vend)return;
-    await save('conv',id,{data:v('#cData'),vendedorId:vend.id,loja:vend.loja,tipo:v('#cTipo'),assunto:v('#cAssunto'),conversado:v('#cConv'),combinado:v('#cComb'),responsavel:v('#cResp'),prazo:v('#cPrazo'),status:v('#cStatus'),dataRetorno:v('#cRet'),resultado:v('#cRes')});if(rz)await avMarca(rz.av,rz.just,'conv');rascunho=null;editConv=null;sujos.clear();return render()}
+    await save('conv',id,{data:v('#cData'),vendedorId:vend.id,loja:vend.loja,tipo:v('#cTipo'),assunto:v('#cAssunto'),conversado:v('#cConv'),combinado:v('#cComb'),responsavel:v('#cResp'),prazo:v('#cPrazo'),status:v('#cStatus'),dataRetorno:v('#cRet'),resultado:v('#cRes'),privada:$('#cPriv').checked});if(rz)await avMarca(rz.av,rz.just,'conv');rascunho=null;editConv=null;sujos.clear();return render()}
   if(f.id==='fTrein'){const rz=rascunho&&rascunho.rota==='treinamentos'&&!editTrein?rascunho:null;const base={data:v('#tData'),tipo:v('#tTipo'),tema:v('#tTema'),instrutor:v('#tInst'),horas:num(v('#tHoras')),melhorar:v('#tMelh'),obs:v('#tObs')};
     const files=[...$('#tArq').files],btn=f.querySelector('button');let grupo,vids;
     if(editTrein){const vend=S.vend[v('#tVend')];if(!vend)return;const t0=S.trein[editTrein];grupo=t0.grupo||t0.id;vids=[vend.id]}
@@ -784,7 +808,7 @@ async function carregar(){
   const c=(cf.data&&cf.data.data)||{};S.geral={lojas:(lj.data||[]).map(l=>({id:l.id,nome:l.nome})),limMeta:c.limMeta??5,limConv:c.limConv??3};
   const ks=Object.keys(COLS);const rs=await Promise.all(ks.map(k=>lerTudo(COLS[k])));
   ks.forEach((k,i)=>{const o={};for(const r of rs[i])o[r.id]={...r.data,id:r.id};S[k]=o});
-  S.ciente={};for(const[id,c]of Object.entries(S.conv))if(c.tipo==='ciente'){S.ciente[id]=c;delete S.conv[id]}
+  S.ciente={};S.nota={};for(const[id,c]of Object.entries(S.conv)){if(c.tipo==='ciente'){S.ciente[id]=c;delete S.conv[id]}else if(c.tipo==='nota'){S.nota[id]=c;delete S.conv[id]}}
   if(perfil&&perfil.papel==='admin')await carregaUsuarios();
 }
 async function entrar(){
@@ -802,7 +826,7 @@ function cabImpressao(){const r=(ROTAS.find(x=>x[0]===route)||ROTAS[0])[1];const
 addEventListener('beforeprint',cabImpressao);
 document.addEventListener('click',e=>{if(e.target.id==='btTri')gerarTri()});
 $('#btImprimir').onclick=()=>{cabImpressao();print()};
-$('#btSair').onclick=async()=>{await sb.auth.signOut();papel=null;perfil=null;for(const k of Object.keys(COLS))S[k]={};S.usuarios=[];render()};
+$('#btSair').onclick=async()=>{await sb.auth.signOut();papel=null;perfil=null;S.acVend=null;S.nota={};S.ciente={};for(const k of Object.keys(COLS))S[k]={};S.usuarios=[];render()};
 $('#btSenha').onclick=()=>{location.hash='#senha'};
 route=location.hash.slice(1)||'mes';header();
 sb.auth.getSession().then(({data})=>data.session?entrar():render());

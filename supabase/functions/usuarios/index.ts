@@ -13,6 +13,27 @@ const DOMINIO = "@constrular.local";
 const limpaUsuario = (u: string) => String(u || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9._-]/g, "");
 const lePapel = (p: string) => (p === "admin" || p === "geral") ? p : "gerente";
 
+// envia uma notificação a todos os aparelhos inscritos dos usuários informados
+async function enviaPush(admin: ReturnType<typeof createClient>, ids: string[], body: string) {
+  if (!ids.length) return 0;
+  const { data: subs } = await admin.from("push_subs").select("endpoint, sub").in("user_id", ids);
+  if (!subs?.length) return 0;
+  const { data: seg } = await admin.from("app_segredos").select("valor").eq("nome", "vapid").maybeSingle();
+  if (!seg) throw new Error("Chave de notificação não configurada.");
+  const vapid = await webpush.importVapidKeys(JSON.parse(seg.valor as string));
+  const app = await webpush.ApplicationServer.new({ contactInformation: "mailto:avisos@constrular.local", vapidKeys: vapid });
+  const msg = JSON.stringify({ title: "Constrular", body });
+  let enviados = 0;
+  for (const s of subs) {
+    try { await app.subscribe(s.sub as webpush.PushSubscription).pushTextMessage(msg, { ttl: 86400 }); enviados++; }
+    catch (e) {
+      if (e instanceof webpush.PushMessageError && e.isGone()) await admin.from("push_subs").delete().eq("endpoint", s.endpoint);
+      else console.log("push falhou", String(e));
+    }
+  }
+  return enviados;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -34,27 +55,12 @@ Deno.serve(async (req) => {
       if (ehGerente && !ehAdmin && c.loja !== perfil!.loja) return resp({ erro: "Esse vendedor não é da sua loja." }, 403);
       const { data: us } = await admin.from("perfis").select("user_id").eq("vendedor_id", d.vendedorId as string);
       const ids = (us || []).map((u) => u.user_id);
-      if (!ids.length) return resp({ ok: true, enviados: 0 });
-      const { data: subs } = await admin.from("push_subs").select("endpoint, sub").in("user_id", ids);
-      if (!subs?.length) return resp({ ok: true, enviados: 0 });
-      const { data: seg } = await admin.from("app_segredos").select("valor").eq("nome", "vapid").maybeSingle();
-      if (!seg) return resp({ erro: "Chave de notificação não configurada." }, 500);
-      const vapid = await webpush.importVapidKeys(JSON.parse(seg.valor));
-      const app = await webpush.ApplicationServer.new({ contactInformation: "mailto:avisos@constrular.local", vapidKeys: vapid });
-      const msg = JSON.stringify({ title: "Constrular", body: d.tipo === "nota" ? "Seu gerente deixou uma anotação para você." : "Seu gerente registrou uma conversa com você." });
-      let enviados = 0;
-      for (const s of subs) {
-        try { await app.subscribe(s.sub as webpush.PushSubscription).pushTextMessage(msg, { ttl: 86400 }); enviados++; }
-        catch (e) {
-          if (e instanceof webpush.PushMessageError && e.isGone()) await admin.from("push_subs").delete().eq("endpoint", s.endpoint);
-          else console.log("push falhou", String(e));
-        }
-      }
+      const enviados = await enviaPush(admin, ids, d.tipo === "nota" ? "Seu gerente deixou uma anotação para você." : "Seu gerente registrou uma conversa com você.");
       return resp({ ok: true, enviados });
     }
 
     // ----- acesso dos vendedores (admin ou gerente da loja do vendedor) -----
-    if (["listarVend", "criarVend", "senhaVend", "removerVend"].includes(b.acao)) {
+    if (["listarVend", "criarVend", "senhaVend", "removerVend", "testePush"].includes(b.acao)) {
       if (!ehAdmin && !ehGerente) return resp({ erro: "Só o administrador ou o gerente da loja podem mexer no acesso dos vendedores." }, 403);
       const podeLoja = (lj: string | null) => ehAdmin || (!!lj && lj === perfil!.loja);
       if (b.acao === "listarVend") {
@@ -62,7 +68,9 @@ Deno.serve(async (req) => {
         if (!ehAdmin) q = q.eq("loja", perfil!.loja);
         const { data, error } = await q;
         if (error) return resp({ erro: error.message }, 400);
-        return resp({ usuarios: data || [] });
+        const { data: ps } = await admin.from("push_subs").select("user_id").in("user_id", (data || []).map((u) => u.user_id));
+        const usuarios = (data || []).map((u) => ({ ...u, push: (ps || []).filter((p) => p.user_id === u.user_id).length }));
+        return resp({ usuarios });
       }
       if (b.acao === "criarVend") {
         const usuario = limpaUsuario(b.usuario);
@@ -82,6 +90,10 @@ Deno.serve(async (req) => {
       const { data: alvo } = await admin.from("perfis").select("papel, loja").eq("user_id", b.user_id).maybeSingle();
       if (!alvo || alvo.papel !== "vendedor") return resp({ erro: "Usuário de vendedor não encontrado." }, 404);
       if (!podeLoja(alvo.loja)) return resp({ erro: "Esse vendedor não é da sua loja." }, 403);
+      if (b.acao === "testePush") {
+        const enviados = await enviaPush(admin, [b.user_id], "Teste: as notificações da Constrular estão funcionando.");
+        return resp({ ok: true, enviados });
+      }
       if (b.acao === "senhaVend") {
         if (!b.senha || String(b.senha).length < 6) return resp({ erro: "A senha precisa ter pelo menos 6 caracteres." }, 400);
         const { error } = await admin.auth.admin.updateUserById(b.user_id, { password: b.senha });

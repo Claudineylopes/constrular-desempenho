@@ -163,7 +163,8 @@ const COLS={vend:'vendedores',metas:'metas',mloja:'metas_loja',acomp:'acompanham
 const SB_URL='https://vgeoacnvjlvxpuqffjnf.supabase.co',SB_KEY='sb_publishable_DAIrXkRE_WuQT7LMhYHiow__wJxv28f',DOM='@constrular.local';
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{experimental:{passkey:true}}});
 /* biometria (chaves de acesso / passkeys do Supabase) */
-const temBio=()=>!!(window.PublicKeyCredential&&sb.auth.signInWithPasskey);
+const SITE='constrular-desempenho.constrular.workers.dev',noSite=()=>/workers\.dev$|netlify\.app$/.test(location.hostname)&&location.hostname!==SITE;
+const temBio=()=>!!(window.PublicKeyCredential&&sb.auth.signInWithPasskey)&&location.hostname===SITE;
 const bioMsg=e=>{const c=e&&(e.code||e.error_code||''),m=(e&&e.message)||String(e);if(/passkey_disabled/.test(c+m))return'A entrada por biometria ainda não foi ligada no sistema. Use a senha.';if(/abort|cancel|NotAllowed/i.test(c+m+(e&&e.name||'')))return'Biometria cancelada.';if(/credential_not_found/.test(c+m))return'Este aparelho ainda não tem a biometria ativada. Entre com a senha e ative.';if(/credential_exists/.test(c+m))return'A biometria já está ativada neste aparelho.';return'Não foi possível usar a biometria: '+m};
 let perfil=null,meuId=null,papel=null,verComo='ney',route='mes',pend=false,editConv=null,editTrein=null,imp=null,impV=null,confirmDel=null,nomes={};
 const now=new Date();let ano=now.getFullYear(),mes=now.getMonth()+1,fLoja='';
@@ -756,10 +757,11 @@ function render(){if(papel&&route==='acessos'&&!ehNey())route='mes';if(ehVend()&
   if(!papel){m.innerHTML=telaLogin(loginMsg);return}
   let banner='';
   if(route==='senha'){m.innerHTML=telaMinhaSenha();return}
-  if(ehVend()){const bb=temBio()&&meuId&&!localStorage.getItem('bio_'+meuId)?`<div class="panel bioban vend"><b>Entrar com a digital ou o rosto?</b><span class="note">Ative a biometria neste aparelho para não precisar digitar a senha.</span><span class="acts"><button type="button" class="sm" data-bio="ativar">Ativar</button><button type="button" class="ghost sm" data-bio="nao">Agora não</button></span></div>`:'';m.innerHTML=pushBanner()+bb+telaVendedor();return}
+  if(ehVend()){const bb=temBio()&&meuId&&!localStorage.getItem('bio_'+meuId)?`<div class="panel bioban vend"><b>Entrar com a digital ou o rosto?</b><span class="note">Ative a biometria neste aparelho para não precisar digitar a senha.</span><span class="acts"><button type="button" class="sm" data-bio="ativar">Ativar</button><button type="button" class="ghost sm" data-bio="nao">Agora não</button></span></div>`:'';m.innerHTML=(noSite()?`<div class="panel bioban vend"><b>Este endereço é antigo.</b><span class="note">Abra o sistema por <a href="https://${SITE}">${SITE}</a> e instale o app de novo a partir dele. Biometria e avisos só funcionam no endereço novo.</span></div>`:'')+pushBanner()+bb+telaVendedor();return}
   const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos,atas:telaAtas,reunioes:telaReunioes,avisos:telaAvisos}[route]||telaMes;
   if(!banner&&temBio()&&meuId&&!localStorage.getItem('bio_'+meuId)&&matchMedia('(pointer:coarse)').matches)banner=`<div class="panel bioban"><b>Entrar com a digital ou o rosto?</b><span class="note">Ative a biometria neste aparelho para não precisar digitar a senha.</span><span class="acts"><button type="button" class="sm" data-bio="ativar">Ativar</button><button type="button" class="ghost sm" data-bio="nao">Agora não</button></span></div>`;
   if(!banner&&papel&&papel.tipo==='gerente')banner=pushBanner();
+  if(noSite())banner=`<div class="panel bioban"><b>Este endereço é antigo.</b><span class="note">Abra o sistema por <a href="https://${SITE}">${SITE}</a> e instale o app de novo a partir dele. Biometria e avisos só funcionam no endereço novo.</span></div>`+banner;
   m.innerHTML=banner+t();dados()}
 let loginMsg='';
 function dados(){if(route==='atas')listaAtas();if(route==='reunioes')listaReunioes();if(route==='mes')pintaMes();if(route==='metas')telaImport();if(route==='conversas')listaConversas();if(route==='treinamentos')listaTreinos()}

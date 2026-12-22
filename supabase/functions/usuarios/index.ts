@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -20,10 +21,37 @@ Deno.serve(async (req) => {
     const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
     const { data: quem, error: eu } = await admin.auth.getUser(token);
     if (eu || !quem?.user) return resp({ erro: "Sessão inválida. Entre de novo." }, 401);
-    const { data: perfil, error: ep } = await admin.from("perfis").select("papel, loja").eq("user_id", quem.user.id).maybeSingle();
+    const { data: perfil } = await admin.from("perfis").select("papel, loja").eq("user_id", quem.user.id).maybeSingle();
     const ehAdmin = perfil?.papel === "admin", ehGerente = perfil?.papel === "gerente" && !!perfil?.loja;
     const b = await req.json();
-    console.log("usuarios", JSON.stringify({ acao: b.acao, uid: quem.user.id, papel: perfil?.papel ?? null, ep: ep?.message ?? null }));
+
+    // ----- notificação no celular do vendedor (conversa/anotação nova ou alterada) -----
+    if (b.acao === "avisar") {
+      if (!ehAdmin && !ehGerente && perfil?.papel !== "geral") return resp({ erro: "Sem permissão." }, 403);
+      const { data: c } = await admin.from("conversas").select("loja, data").eq("id", b.id).maybeSingle();
+      const d = (c?.data || {}) as Record<string, unknown>;
+      if (!c || d.privada || d.tipo === "ciente" || !d.vendedorId) return resp({ ok: true, enviados: 0 });
+      if (ehGerente && !ehAdmin && c.loja !== perfil!.loja) return resp({ erro: "Esse vendedor não é da sua loja." }, 403);
+      const { data: us } = await admin.from("perfis").select("user_id").eq("vendedor_id", d.vendedorId as string);
+      const ids = (us || []).map((u) => u.user_id);
+      if (!ids.length) return resp({ ok: true, enviados: 0 });
+      const { data: subs } = await admin.from("push_subs").select("endpoint, sub").in("user_id", ids);
+      if (!subs?.length) return resp({ ok: true, enviados: 0 });
+      const { data: seg } = await admin.from("app_segredos").select("valor").eq("nome", "vapid").maybeSingle();
+      if (!seg) return resp({ erro: "Chave de notificação não configurada." }, 500);
+      const vapid = await webpush.importVapidKeys(JSON.parse(seg.valor));
+      const app = await webpush.ApplicationServer.new({ contactInformation: "mailto:avisos@constrular.local", vapidKeys: vapid });
+      const msg = JSON.stringify({ title: "Constrular", body: d.tipo === "nota" ? "Seu gerente deixou uma anotação para você." : "Seu gerente registrou uma conversa com você." });
+      let enviados = 0;
+      for (const s of subs) {
+        try { await app.subscribe(s.sub as webpush.PushSubscription).pushTextMessage(msg, { ttl: 86400 }); enviados++; }
+        catch (e) {
+          if (e instanceof webpush.PushMessageError && e.isGone()) await admin.from("push_subs").delete().eq("endpoint", s.endpoint);
+          else console.log("push falhou", String(e));
+        }
+      }
+      return resp({ ok: true, enviados });
+    }
 
     // ----- acesso dos vendedores (admin ou gerente da loja do vendedor) -----
     if (["listarVend", "criarVend", "senhaVend", "removerVend"].includes(b.acao)) {

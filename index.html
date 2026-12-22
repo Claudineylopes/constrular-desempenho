@@ -333,8 +333,30 @@ const notaId=(vid,k)=>'nota_'+vid+'_'+k;
 function notaDe(vid,k){const n=S.nota[notaId(vid,k)];if(n)return n;const a=S.acomp[vid+'_'+k]||{};return{pontos:a.pontos||'',acoes:a.acoes||'',privada:false}}
 async function salvaNota(vid,k,campo,val){const v=S.vend[vid];if(!v)return;const id=notaId(vid,k),n={...notaDe(vid,k),tipo:'nota',vendedorId:vid,loja:v.loja,ym:k,[campo]:val,id};
   S.nota[id]=n;const{error}=await sb.from('conversas').upsert({id,loja:v.loja,data:n,atualizado_em:new Date().toISOString()});if(error){aviso('Não foi possível salvar: '+error.message);return}
+  if(n.pontos||n.acoes)avisarVend(id,n);
   const a=S.acomp[vid+'_'+k];if(a&&(a.pontos||a.acoes)){const c={...a};delete c.pontos;delete c.acoes;await save('acomp',vid+'_'+k,c)}}
 /* ---------- área do vendedor (celular) ---------- */
+/* notificação no celular (Web Push) */
+const VAPID_PUB='BMRtOX5yYazX6sDdLtHaznid7Iyn3vlcL2nquffA9ufoXXQQbaXP1i0pdhrKlf6jo75UHSpsqUYCIww3In4GMTk';
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const ehIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const instalado=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const avisados={};
+function avisarVend(id,d){if(!d||d.privada||!d.vendedorId)return;const t=Date.now();if(avisados[id]&&t-avisados[id]<120000)return;avisados[id]=t;
+  sb.functions.invoke('usuarios',{body:{acao:'avisar',id}}).catch(()=>{})}
+function b64u(s){const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))}
+async function ativaPush(){try{
+  if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){aviso('As notificações foram bloqueadas. Libere nas configurações do celular para este app.');return render()}
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
+  const j=sub.toJSON();const{error}=await sb.from('push_subs').upsert({endpoint:j.endpoint,user_id:meuId,sub:j});
+  if(error){aviso('Não foi possível ativar: '+error.message);return}
+  localStorage.setItem('push_'+meuId,'ok');aviso('Pronto! Você vai receber um aviso no celular quando o gerente lançar algo para você.');render()
+}catch(e){aviso('Não foi possível ativar as notificações: '+(e.message||e))}}
+function pushBanner(){if(!pushOk()&&!(ehIOS()&&!instalado()))return'';const st=localStorage.getItem('push_'+meuId);if(st==='nao')return'';
+  if(st==='ok'&&Notification.permission==='granted')return'';
+  if(ehIOS()&&!instalado())return`<div class="panel bioban"><b>Quer receber avisos no celular?</b><span class="note">No iPhone, primeiro instale o app: toque em Compartilhar e depois em "Adicionar à Tela de Início". Abra pelo ícone e ative aqui.</span><span class="acts"><button type="button" class="ghost sm" data-push="nao">Agora não</button></span></div>`;
+  return`<div class="panel bioban"><b>🔔 Receber avisos no celular?</b><span class="note">Você recebe uma notificação quando o gerente lançar uma conversa ou anotação para você, mesmo com o app fechado.</span><span class="acts"><button type="button" class="sm" data-push="sim">Ativar</button><button type="button" class="ghost sm" data-push="nao">Agora não</button></span></div>`}
 /* novidades do gerente para o vendedor (lido guardado no aparelho) */
 const novChave=()=>'nov_'+meuId;
 const novLidos=()=>{try{return JSON.parse(localStorage.getItem(novChave())||'{}')}catch(e){return{}}};
@@ -724,7 +746,7 @@ function render(){if(papel&&route==='acessos'&&!ehNey())route='mes';if(ehVend()&
   if(!papel){m.innerHTML=telaLogin(loginMsg);return}
   let banner='';
   if(route==='senha'){m.innerHTML=telaMinhaSenha();return}
-  if(ehVend()){const bb=temBio()&&meuId&&!localStorage.getItem('bio_'+meuId)?`<div class="panel bioban vend"><b>Entrar com a digital ou o rosto?</b><span class="note">Ative a biometria neste aparelho para não precisar digitar a senha.</span><span class="acts"><button type="button" class="sm" data-bio="ativar">Ativar</button><button type="button" class="ghost sm" data-bio="nao">Agora não</button></span></div>`:'';m.innerHTML=bb+telaVendedor();return}
+  if(ehVend()){const bb=temBio()&&meuId&&!localStorage.getItem('bio_'+meuId)?`<div class="panel bioban vend"><b>Entrar com a digital ou o rosto?</b><span class="note">Ative a biometria neste aparelho para não precisar digitar a senha.</span><span class="acts"><button type="button" class="sm" data-bio="ativar">Ativar</button><button type="button" class="ghost sm" data-bio="nao">Agora não</button></span></div>`:'';m.innerHTML=(bb||pushBanner())+telaVendedor();return}
   const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos,atas:telaAtas,reunioes:telaReunioes,avisos:telaAvisos}[route]||telaMes;
   if(!banner&&temBio()&&meuId&&!localStorage.getItem('bio_'+meuId)&&matchMedia('(pointer:coarse)').matches)banner=`<div class="panel bioban"><b>Entrar com a digital ou o rosto?</b><span class="note">Ative a biometria neste aparelho para não precisar digitar a senha.</span><span class="acts"><button type="button" class="sm" data-bio="ativar">Ativar</button><button type="button" class="ghost sm" data-bio="nao">Agora não</button></span></div>`;
   m.innerHTML=banner+t();dados()}
@@ -795,7 +817,7 @@ M.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!
 });
 M.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,v=s=>$(s).value.trim();
   if(f.id==='fConv'){const rz=rascunho&&rascunho.rota==='conversas'&&!editConv?rascunho:null;const id=editConv||rid();const vend=S.vend[v('#cVend')];if(!vend)return;
-    await save('conv',id,{data:v('#cData'),vendedorId:vend.id,loja:vend.loja,tipo:v('#cTipo'),assunto:v('#cAssunto'),conversado:v('#cConv'),combinado:v('#cComb'),responsavel:v('#cResp'),prazo:v('#cPrazo'),status:v('#cStatus'),dataRetorno:v('#cRet'),resultado:v('#cRes'),privada:$('#cPriv').checked});if(rz)await avMarca(rz.av,rz.just,'conv');rascunho=null;editConv=null;sujos.clear();return render()}
+    await save('conv',id,{data:v('#cData'),vendedorId:vend.id,loja:vend.loja,tipo:v('#cTipo'),assunto:v('#cAssunto'),conversado:v('#cConv'),combinado:v('#cComb'),responsavel:v('#cResp'),prazo:v('#cPrazo'),status:v('#cStatus'),dataRetorno:v('#cRet'),resultado:v('#cRes'),privada:$('#cPriv').checked});avisarVend(id,S.conv[id]);if(rz)await avMarca(rz.av,rz.just,'conv');rascunho=null;editConv=null;sujos.clear();return render()}
   if(f.id==='fTrein'){const rz=rascunho&&rascunho.rota==='treinamentos'&&!editTrein?rascunho:null;const base={data:v('#tData'),tipo:v('#tTipo'),tema:v('#tTema'),instrutor:v('#tInst'),horas:num(v('#tHoras')),melhorar:v('#tMelh'),obs:v('#tObs')};
     const files=[...$('#tArq').files],btn=f.querySelector('button');let grupo,vids;
     if(editTrein){const vend=S.vend[v('#tVend')];if(!vend)return;const t0=S.trein[editTrein];grupo=t0.grupo||t0.id;vids=[vend.id]}
@@ -845,6 +867,7 @@ document.addEventListener('click',e=>{const y=e.target.closest('[data-novym]');i
   if(e.target.closest('[data-novok]')){const v=S.vend[papel&&papel.vid];if(!v)return;const L=novLidos();for(const i of novItens(v))L[i.id]=i.h;localStorage.setItem(novChave(),JSON.stringify(L));render()}});
 document.addEventListener('click',async e=>{
   if(e.target.id==='btBio'){$('#lMsg').textContent='Use a digital ou o rosto…';const{error}=await sb.auth.signInWithPasskey();if(error){$('#lMsg').textContent=bioMsg(error);return}loginMsg='';return entrar()}
+  const pb=e.target.closest('[data-push]');if(pb){if(pb.dataset.push==='nao'){localStorage.setItem('push_'+meuId,'nao');return render()}return ativaPush()}
   const b=e.target.closest('[data-bio]');if(!b)return;
   if(b.dataset.bio==='nao'){localStorage.setItem('bio_'+meuId,'nao');return render()}
   if(b.dataset.bio==='ativar'){b.disabled=true;const{error}=await sb.auth.registerPasskey();b.disabled=false;if(error&&!/credential_exists/.test((error.code||'')+error.message)){aviso(bioMsg(error));return}localStorage.setItem('bio_'+meuId,'ok');aviso('Biometria ativada neste aparelho. Na próxima vez, toque em "Entrar com biometria".');render()}});

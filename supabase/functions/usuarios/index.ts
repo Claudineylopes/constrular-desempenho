@@ -46,6 +46,28 @@ Deno.serve(async (req) => {
     const ehAdmin = perfil?.papel === "admin", ehGerente = perfil?.papel === "gerente" && !!perfil?.loja;
     const b = await req.json();
 
+    // ----- vendedor marcou "Ok, li": registra a leitura e avisa o(s) gerente(s) da loja -----
+    if (b.acao === "lido") {
+      const { data: eu2 } = await admin.from("perfis").select("nome, loja, vendedor_id").eq("user_id", quem.user.id).maybeSingle();
+      if (perfil?.papel !== "vendedor" || !eu2?.vendedor_id) return resp({ erro: "Só o vendedor marca como lido." }, 403);
+      const itens = (Array.isArray(b.itens) ? b.itens : []).slice(0, 50);
+      const agora = new Date().toISOString();
+      let notas = 0, convs = 0;
+      for (const it of itens) {
+        const { data: c } = await admin.from("conversas").select("id, loja, data").eq("id", String(it.id)).maybeSingle();
+        const d = (c?.data || {}) as Record<string, unknown>;
+        if (!c || d.vendedorId !== eu2.vendedor_id || d.privada || d.tipo === "ciente") continue;
+        await admin.from("conversas").update({ data: { ...d, lidoEm: agora, lidoHash: String(it.h || "") } }).eq("id", c.id);
+        if (d.tipo === "nota") notas++; else convs++;
+      }
+      if (notas + convs) {
+        const { data: gs } = await admin.from("perfis").select("user_id").eq("papel", "gerente").eq("loja", eu2.loja);
+        const o = [notas ? (notas > 1 ? notas + " anotações" : "a anotação") : "", convs ? (convs > 1 ? convs + " conversas" : "a conversa") : ""].filter(Boolean).join(" e ");
+        await enviaPush(admin, (gs || []).map((g) => g.user_id), (eu2.nome || "O vendedor") + " leu " + o + ".");
+      }
+      return resp({ ok: true, lidoEm: agora });
+    }
+
     // ----- notificação no celular do vendedor (conversa/anotação nova ou alterada) -----
     if (b.acao === "avisar") {
       if (!ehAdmin && !ehGerente && perfil?.papel !== "geral") return resp({ erro: "Sem permissão." }, 403);

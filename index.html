@@ -331,7 +331,7 @@ function mostraLt(){const a=ltLista[ltI];if(!a)return;const el=$('#letreiro'),va
 /* anotações do mês: ficam em linha própria (tabela conversas, tipo 'nota') para poder esconder do vendedor */
 const notaId=(vid,k)=>'nota_'+vid+'_'+k;
 function notaDe(vid,k){const n=S.nota[notaId(vid,k)];if(n)return n;const a=S.acomp[vid+'_'+k]||{};return{pontos:a.pontos||'',acoes:a.acoes||'',privada:false}}
-async function salvaNota(vid,k,campo,val){const v=S.vend[vid];if(!v)return;const id=notaId(vid,k),n={...notaDe(vid,k),tipo:'nota',vendedorId:vid,loja:v.loja,ym:k,[campo]:val,id};
+async function salvaNota(vid,k,campo,val){const v=S.vend[vid];if(!v)return;const id=notaId(vid,k),n={...notaDe(vid,k),tipo:'nota',vendedorId:vid,loja:v.loja,ym:k,[campo]:val,id};if(campo!=='privada'){delete n.lidoEm;delete n.lidoHash}
   S.nota[id]=n;const{error}=await sb.from('conversas').upsert({id,loja:v.loja,data:n,atualizado_em:new Date().toISOString()});if(error){aviso('Não foi possível salvar: '+error.message);return}
   if(n.pontos||n.acoes)avisarVend(id,n);
   const a=S.acomp[vid+'_'+k];if(a&&(a.pontos||a.acoes)){const c={...a};delete c.pontos;delete c.acoes;await save('acomp',vid+'_'+k,c)}}
@@ -356,14 +356,17 @@ async function ativaPush(){try{
 function pushBanner(){if(!pushOk()&&!(ehIOS()&&!instalado()))return'';const st=localStorage.getItem('push_'+meuId);if(st==='nao')return'';
   if(st==='ok'&&Notification.permission==='granted')return'';
   if(ehIOS()&&!instalado())return`<div class="panel bioban"><b>Quer receber avisos no celular?</b><span class="note">No iPhone, primeiro instale o app: toque em Compartilhar e depois em "Adicionar à Tela de Início". Abra pelo ícone e ative aqui.</span><span class="acts"><button type="button" class="ghost sm" data-push="nao">Agora não</button></span></div>`;
-  return`<div class="panel bioban"><b>🔔 Receber avisos no celular?</b><span class="note">Você recebe uma notificação quando o gerente lançar uma conversa ou anotação para você, mesmo com o app fechado.</span><span class="acts"><button type="button" class="sm" data-push="sim">Ativar</button><button type="button" class="ghost sm" data-push="nao">Agora não</button></span></div>`}
+  return`<div class="panel bioban"><b>🔔 Receber avisos no celular?</b><span class="note">${ehVend()?'Você recebe uma notificação quando o gerente lançar uma conversa ou anotação para você, mesmo com o app fechado.':'Você recebe uma notificação quando um vendedor ler uma conversa ou anotação, mesmo com o app fechado.'}</span><span class="acts"><button type="button" class="sm" data-push="sim">Ativar</button><button type="button" class="ghost sm" data-push="nao">Agora não</button></span></div>`}
 /* novidades do gerente para o vendedor (lido guardado no aparelho) */
 const novChave=()=>'nov_'+meuId;
 const novLidos=()=>{try{return JSON.parse(localStorage.getItem(novChave())||'{}')}catch(e){return{}}};
+const hNota=n=>avHash((n.pontos||'')+'|'+(n.acoes||''));
+const hConv=c=>avHash([c.assunto,c.conversado,c.combinado,c.resultado,c.status,c.prazo].join('|'));
+function tagLido(x,h){if(x.privada)return'';if(!x.lidoEm)return'<span class="tag">Ainda não lido</span>';return x.lidoHash===h?`<span class="tag t-ok">✓ Lido em ${dhBR(x.lidoEm)}</span>`:`<span class="tag t-mid">Lido em ${dhBR(x.lidoEm)}, mudou depois</span>`}
 function novItens(v){const it=[];
-  for(const n of Object.values(S.nota))if(n.vendedorId===v.id&&!n.privada&&(n.pontos||n.acoes))it.push({id:n.id,h:avHash((n.pontos||'')+'|'+(n.acoes||'')),txt:'Anotação de '+ymNome(n.ym),ym:n.ym});
-  for(const c of Object.values(S.conv))if(c.vendedorId===v.id&&!c.privada)it.push({id:c.id,h:avHash([c.assunto,c.conversado,c.combinado,c.resultado,c.status,c.prazo].join('|')),txt:'Conversa: '+(c.assunto||'sem assunto')+' ('+dBR(c.data)+')',ym:(c.data||'').slice(0,7)});
-  const L=novLidos();return it.filter(i=>L[i.id]!==i.h)}
+  for(const n of Object.values(S.nota))if(n.vendedorId===v.id&&!n.privada&&(n.pontos||n.acoes))it.push({id:n.id,h:hNota(n),lh:n.lidoHash,txt:'Anotação de '+ymNome(n.ym),ym:n.ym});
+  for(const c of Object.values(S.conv))if(c.vendedorId===v.id&&!c.privada)it.push({id:c.id,h:hConv(c),lh:c.lidoHash,txt:'Conversa: '+(c.assunto||'sem assunto')+' ('+dBR(c.data)+')',ym:(c.data||'').slice(0,7)});
+  const L=novLidos();return it.filter(i=>L[i.id]!==i.h&&i.lh!==i.h)}
 function telaVendedor(){const v=S.vend[papel.vid];if(!v)return`<div class="panel"><h2>Minha área</h2><p class="note">Seu usuário ainda não está ligado a um vendedor. Fale com o seu gerente.</p></div>`;
   const k=ym(ano,mes),l=linha(v,k),ws=semanasDe(v,k)||[],falta=l.meta>0&&l.vendas!=null?Math.max(0,l.meta-l.vendas):null;
   const nv=novItens(v),nvIds=new Set(nv.map(i=>i.id));
@@ -400,8 +403,8 @@ function telaMes(){
     <td class="n"><input class="qt" inputmode="numeric" id="in-${esc(id)}-fech" data-f="fech" value="${l.fe??''}" aria-label="Vendas fechadas"></td>
     <td class="n" data-c="conv"></td><td class="n" data-c="ticket"></td>
     <td><select data-f="aval" id="in-${esc(id)}-aval" aria-label="Avaliação">${AVAL.map(a=>`<option ${a===(l.a.aval||'')?'selected':''}>${a}</option>`).join('')}</select></td>
-    <td><button class="ghost sm" data-act="obs" data-id="${esc(id)}">Anotações${(n=>n.pontos||n.acoes?(n.privada?' 🔒':' •'):'')(notaDe(id,k))}</button></td></tr>
-    <tr class="obs hidden" id="obs-${esc(id)}"><td colspan="11"><div class="grid f"><label>Pontos de atenção / ocorrência<textarea data-nota="pontos" data-vid="${esc(id)}">${esc(notaDe(id,k).pontos||'')}</textarea></label><label>Ações combinadas / acompanhamento<textarea data-nota="acoes" data-vid="${esc(id)}">${esc(notaDe(id,k).acoes||'')}</textarea></label><label class="chkl"><input type="checkbox" data-nota="privada" data-vid="${esc(id)}" ${notaDe(id,k).privada?'checked':''}> Só o gerente vê (não aparece para o vendedor)</label></div></td></tr>`}
+    <td><button class="ghost sm" data-act="obs" data-id="${esc(id)}">Anotações${(n=>n.pontos||n.acoes?(n.privada?' 🔒':n.lidoEm&&n.lidoHash===hNota(n)?' ✓':' •'):'')(notaDe(id,k))}</button></td></tr>
+    <tr class="obs hidden" id="obs-${esc(id)}"><td colspan="11"><div class="grid f"><label>Pontos de atenção / ocorrência<textarea data-nota="pontos" data-vid="${esc(id)}">${esc(notaDe(id,k).pontos||'')}</textarea></label><label>Ações combinadas / acompanhamento<textarea data-nota="acoes" data-vid="${esc(id)}">${esc(notaDe(id,k).acoes||'')}</textarea></label><label class="chkl"><input type="checkbox" data-nota="privada" data-vid="${esc(id)}" ${notaDe(id,k).privada?'checked':''}> Só o gerente vê (não aparece para o vendedor)</label>${(n=>n.pontos||n.acoes?`<div>${tagLido(n,hNota(n))}</div>`:'')(notaDe(id,k))}</div></td></tr>`}
   html+=`</tbody></table></div></div>`;
   const sem=vs.map(v=>({v,ws:semanasDe(v,k)})).filter(x=>x.ws);
   if(sem.length){const hd=sem[0].ws;
@@ -576,7 +579,7 @@ function telaConversas(){const r=!editConv&&rascunho&&rascunho.rota==='conversas
 function listaConversas(){const el=$('#lsConv');if(!el)return;const fv=$('#flV').value,fs=$('#flS').value;
   let cs=convVis().filter(c=>(!fv||c.vendedorId===fv)&&(!fs||(fs==='atrasados'?situacao(c)==='ATRASADO':!['Concluído','Cancelado'].includes(c.status)))).sort((a,b)=>(b.data||'').localeCompare(a.data||''));
   el.innerHTML=cs.length?cs.map(c=>{const v=S.vend[c.vendedorId],st=situacao(c);return`<article class="card"><div class="hd"><h3>${esc(v.nome)} · ${esc(c.assunto)}</h3><span class="note">${dBR(c.data)} · ${esc(c.tipo)}</span></div>
-  <div class="acts" style="margin-top:6px"><span class="tag t-mid">${esc(c.status)}</span>${c.privada?'<span class="tag">🔒 Só gerente</span>':'<span class="tag">Vendedor vê</span>'}${st?`<span class="tag ${st==='ATRASADO'?'t-no':'t-ok'}">${st}${c.prazo?' · prazo '+dBR(c.prazo):''}</span>`:''}</div>
+  <div class="acts" style="margin-top:6px"><span class="tag t-mid">${esc(c.status)}</span>${c.privada?'<span class="tag">🔒 Só gerente</span>':'<span class="tag">Vendedor vê</span>'+tagLido(c,hConv(c))}${st?`<span class="tag ${st==='ATRASADO'?'t-no':'t-ok'}">${st}${c.prazo?' · prazo '+dBR(c.prazo):''}</span>`:''}</div>
   <dl>${c.conversado?`<dt>Conversado</dt><dd>${esc(c.conversado)}</dd>`:''}${c.combinado?`<dt>Combinado</dt><dd>${esc(c.combinado)}${c.responsavel?' (resp.: '+esc(c.responsavel)+')':''}</dd>`:''}${c.resultado?`<dt>Retorno ${dBR(c.dataRetorno)}</dt><dd>${esc(c.resultado)}</dd>`:''}</dl>
   <div class="acts"><button class="ghost sm" data-act="editConv" data-id="${esc(c.id)}">Editar / dar retorno</button>${confirmDel===c.id?`<button class="red sm" data-act="delConv" data-id="${esc(c.id)}">Confirmar exclusão</button>`:`<button class="ghost sm" data-act="askDel" data-id="${esc(c.id)}">Excluir</button>`}</div></article>`}).join(''):'<p class="note panel">Nenhuma conversa registrada com esse filtro.</p>'}
 
@@ -756,6 +759,7 @@ function render(){if(papel&&route==='acessos'&&!ehNey())route='mes';if(ehVend()&
   if(ehVend()){const bb=temBio()&&meuId&&!localStorage.getItem('bio_'+meuId)?`<div class="panel bioban vend"><b>Entrar com a digital ou o rosto?</b><span class="note">Ative a biometria neste aparelho para não precisar digitar a senha.</span><span class="acts"><button type="button" class="sm" data-bio="ativar">Ativar</button><button type="button" class="ghost sm" data-bio="nao">Agora não</button></span></div>`:'';m.innerHTML=pushBanner()+bb+telaVendedor();return}
   const t={mes:telaMes,metas:telaMetas,conversas:telaConversas,treinamentos:telaTreinos,relatorios:telaRel,equipe:telaEquipe,acessos:telaAcessos,atas:telaAtas,reunioes:telaReunioes,avisos:telaAvisos}[route]||telaMes;
   if(!banner&&temBio()&&meuId&&!localStorage.getItem('bio_'+meuId)&&matchMedia('(pointer:coarse)').matches)banner=`<div class="panel bioban"><b>Entrar com a digital ou o rosto?</b><span class="note">Ative a biometria neste aparelho para não precisar digitar a senha.</span><span class="acts"><button type="button" class="sm" data-bio="ativar">Ativar</button><button type="button" class="ghost sm" data-bio="nao">Agora não</button></span></div>`;
+  if(!banner&&papel&&papel.tipo==='gerente')banner=pushBanner();
   m.innerHTML=banner+t();dados()}
 let loginMsg='';
 function dados(){if(route==='atas')listaAtas();if(route==='reunioes')listaReunioes();if(route==='mes')pintaMes();if(route==='metas')telaImport();if(route==='conversas')listaConversas();if(route==='treinamentos')listaTreinos()}
@@ -872,7 +876,8 @@ function cabImpressao(){const r=(ROTAS.find(x=>x[0]===route)||ROTAS[0])[1];const
 addEventListener('beforeprint',cabImpressao);
 document.addEventListener('click',e=>{if(e.target.id==='btTri')gerarTri()});
 document.addEventListener('click',e=>{const y=e.target.closest('[data-novym]');if(y){const[a,m]=y.dataset.novym.split('-');ano=+a;mes=+m;render();return}
-  if(e.target.closest('[data-novok]')){const v=S.vend[papel&&papel.vid];if(!v)return;const L=novLidos();for(const i of novItens(v))L[i.id]=i.h;localStorage.setItem(novChave(),JSON.stringify(L));render()}});
+  if(e.target.closest('[data-novok]')){const v=S.vend[papel&&papel.vid];if(!v)return;const its=novItens(v),L=novLidos();for(const i of its)L[i.id]=i.h;localStorage.setItem(novChave(),JSON.stringify(L));render();
+    fn({acao:'lido',itens:its.map(i=>({id:i.id,h:i.h}))}).then(r=>{if(!r)return;for(const i of its){const x=S.conv[i.id]||S.nota[i.id];if(x){x.lidoEm=r.lidoEm;x.lidoHash=i.h}}})}});
 document.addEventListener('click',async e=>{
   if(e.target.id==='btBio'){$('#lMsg').textContent='Use a digital ou o rosto…';const{error}=await sb.auth.signInWithPasskey();if(error){$('#lMsg').textContent=bioMsg(error);return}loginMsg='';return entrar()}
   const pb=e.target.closest('[data-push]');if(pb){if(pb.dataset.push==='nao'){localStorage.setItem('push_'+meuId,'nao');return render()}return ativaPush()}

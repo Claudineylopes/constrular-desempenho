@@ -20,9 +20,10 @@ Deno.serve(async (req) => {
     const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
     const { data: quem, error: eu } = await admin.auth.getUser(token);
     if (eu || !quem?.user) return resp({ erro: "Sessão inválida. Entre de novo." }, 401);
-    const { data: perfil } = await admin.from("perfis").select("papel, loja").eq("user_id", quem.user.id).maybeSingle();
+    const { data: perfil, error: ep } = await admin.from("perfis").select("papel, loja").eq("user_id", quem.user.id).maybeSingle();
     const ehAdmin = perfil?.papel === "admin", ehGerente = perfil?.papel === "gerente" && !!perfil?.loja;
     const b = await req.json();
+    console.log("usuarios", JSON.stringify({ acao: b.acao, uid: quem.user.id, papel: perfil?.papel ?? null, ep: ep?.message ?? null }));
 
     // ----- acesso dos vendedores (admin ou gerente da loja do vendedor) -----
     if (["listarVend", "criarVend", "senhaVend", "removerVend"].includes(b.acao)) {

@@ -14,3 +14,6 @@ create policy "vendedor: ler as suas metas" on public.metas for select to authen
 create policy "vendedor: ler o seu acompanhamento" on public.acompanhamento for select to authenticated using (left(id, length((select public.meu_vendedor()))+1) = (select public.meu_vendedor()) || '_');
 create policy "vendedor: ler as suas conversas" on public.conversas for select to authenticated using (
   data->>'vendedorId' = (select public.meu_vendedor()) and coalesce(data->>'privada','false') <> 'true' and coalesce(data->>'tipo','') <> 'ciente');
+-- 22/12/2026 (migration service_role_grants): a função usuarios usa a service_role, que estava sem permissão nessas tabelas
+grant select, insert, update, delete on public.perfis to service_role;
+grant select on public.vendedores to service_role;

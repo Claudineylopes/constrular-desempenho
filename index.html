@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#da251c"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Constrular">
 <title>Constrular · Desempenho dos vendedores</title>
 <meta name="claude:search" content="Sistema de acompanhamento de desempenho de vendedores de uma rede de lojas de materiais de construção. Registra metas mensais (importadas de PDF), vendas, atendimentos, conversas com combinados e prazos, treinamentos com medição de efeito, e gera relatórios anuais e comparativos entre lojas. Visual de escritório de planejamento, tabelas bem riscadas em fundo pedra com vermelho tijolo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -832,5 +833,6 @@ route=location.hash.slice(1)||'mes';header();
 sb.auth.getSession().then(({data})=>data.session?entrar():render());
 }
 </script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
 </html>

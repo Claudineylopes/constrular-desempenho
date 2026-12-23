@@ -162,6 +162,34 @@ nav:has(a:only-child){display:none}
 @media(max-width:600px){.top{padding:10px 14px 0}.brand{gap:10px}.brand img{height:36px}.brand h1{font-size:17px}.brand small{font-size:12px}
 .ctl label{font-size:0;gap:0}.ctl label select{font-size:15px}.ctl{gap:6px}.top select{min-height:38px;padding:4px 8px}.top button{min-height:38px;padding:4px 12px;font-size:14px}
 .top:has(nav:has(a:only-child)){padding-bottom:12px}main{padding:16px 12px 48px}.panel{padding:16px;border-radius:14px}}
+
+/* ===== Layout 2b: menu lateral no computador, ranking ===== */
+.ico{font-style:normal;display:inline-block;width:1.5em;text-align:center;margin-right:4px}
+.rank{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.rk{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.rk.ok{border-color:light-dark(#9fd3b3,#2f6b47);background:light-dark(#eef8f2,#14261b)}
+.rk-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.rk-h small{color:var(--mute);font-size:12px;width:100%}
+.rk-n{font-weight:800;color:#fff;background:#da251c;border-radius:999px;padding:1px 8px;font-size:12px}.rk.ok .rk-n{background:var(--ok)}
+.rk-p{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1}
+@media screen and (min-width:1000px){
+ body:has(#nav a:nth-child(2)) .top{position:fixed;inset:0 auto 0 0;width:260px;overflow-y:auto;padding:18px 16px;display:flex;flex-direction:column;gap:14px;box-shadow:2px 0 14px rgba(120,10,5,.2);z-index:5}
+ body:has(#nav a:nth-child(2)) .top .row{display:contents}
+ body:has(#nav a:nth-child(2)) .brand{order:0}
+ body:has(#nav a:nth-child(2)) .brand{flex-direction:column;align-items:flex-start;gap:8px}
+ body:has(#nav a:nth-child(2)) .brand img{height:56px}
+ body:has(#nav a:nth-child(2)) .ctl{display:grid!important;grid-template-columns:1.4fr 1fr;gap:8px;order:1;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.25)}
+ body:has(#nav a:nth-child(2)) #lbVer,body:has(#nav a:nth-child(2)) #lbLoja,body:has(#nav a:nth-child(2)) #contaBox{grid-column:1/-1}
+ body:has(#nav a:nth-child(2)) .ctl>*{width:100%}
+ body:has(#nav a:nth-child(2)) .ctl label select{width:100%}
+ body:has(#nav a:nth-child(2)) #contaBox:not(.hidden){display:flex;gap:6px;flex-wrap:wrap}
+ body:has(#nav a:nth-child(2)) nav{flex-direction:column;order:2;margin-top:0;overflow:visible;gap:2px}
+ body:has(#nav a:nth-child(2)) nav a{border-radius:10px;padding:9px 12px;display:flex;align-items:center}
+ body:has(#nav a:nth-child(2)) nav a.on{background:#fff;color:#c41f17;box-shadow:inset 4px 0 0 #ffca01}
+ body:has(#nav a:nth-child(2)) #letreiro{order:3;flex-direction:column;align-items:flex-start;gap:4px;flex:none}
+ body:has(#nav a:nth-child(2)) .kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+ .kpi b{white-space:normal;font-size:clamp(17px,1.4vw,21px)}
+ body:has(#nav a:nth-child(2)) main{margin-left:260px;max-width:none;padding:28px 36px 64px}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -268,9 +296,10 @@ const convVis=()=>Object.values(S.conv).filter(c=>{const v=S.vend[c.vendedorId];
 const treinVis=()=>Object.values(S.trein).filter(c=>{const v=S.vend[c.vendedorId];return v&&lojasVis().includes(v.loja)});
 
 /* ---------- cabeçalho ---------- */
+const ICO={mes:'📊',metas:'📥',conversas:'💬',treinamentos:'🎓',reunioes:'👥',atas:'🔎',relatorios:'📈',equipe:'🧑‍💼',acessos:'🔐',avisos:'🔔'};
 const ROTAS=[['mes','Mês'],['metas','Importar metas e vendas'],['conversas','Conversas'],['treinamentos','Treinamentos'],['reunioes','Reuniões'],['atas','Pesquisar atas'],['relatorios','Relatórios'],['equipe','Equipe'],['acessos','Usuários'],['avisos','Avisos']];
 function header(){
-  $('#nav').innerHTML=ehVend()?`<a href="#minha" class="on">Minha área</a>`:ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}">${r[0]==='metas'&&!ehNey()?'Importar vendas':r[1]}${r[0]==='avisos'&&papel?(n=>n?` <span class="badge">${n}</span>`:'')(avNovos().length):''}</a>`).join('');
+  $('#nav').innerHTML=ehVend()?`<a href="#minha" class="on">Minha área</a>`:ROTAS.filter(r=>r[0]!=='acessos'||ehNey()).map(r=>`<a href="#${r[0]}" class="${route===r[0]?'on':''}"><i class="ico" aria-hidden="true">${ICO[r[0]]||''}</i>${r[0]==='metas'&&!ehNey()?'Importar vendas':r[1]}${r[0]==='avisos'&&papel?(n=>n?` <span class="badge">${n}</span>`:'')(avNovos().length):''}</a>`).join('');
   const g=geral();
   $('#fMes').innerHTML=MES.map((m,i)=>`<option value="${i+1}" ${i+1===mes?'selected':''}>${m}</option>`).join('');
   const anos=[];for(let a=2025;a<=Math.max(2028,now.getFullYear()+1);a++)anos.push(a);
@@ -442,7 +471,10 @@ function painelPush(){let t,bt='';
 function telaMes(){
   const k=ym(ano,mes),vs=vendVis(1).filter(v=>v.situacao!=='Inativo'||(v.inativoDesde&&k<v.inativoDesde));let html='';
   if(!vs.length)return `<div class="panel"><h2>${ymNome(k)}</h2><p>Nenhum vendedor cadastrado nesta loja. Cadastre na aba <a href="#equipe">Equipe</a>.</p></div>`;
-  html+=`<div class="kpis" id="kpis"></div><div class="panel"><h2>Acompanhamento de ${ymNome(k)}</h2><p class="note">Digite as vendas, atendimentos e vendas fechadas. A meta vem da importação do PDF. Salva sozinho.</p><div class="scroll"><table class="stack"><thead><tr><th>Vendedor</th><th class="n">Meta</th><th class="n">Vendas (R$)</th><th>% da meta</th><th>Resultado</th><th class="n">Atendimentos</th><th class="n">Vendas fechadas</th><th class="n">Conversão</th><th class="n">Ticket médio</th><th>Avaliação</th><th></th></tr></thead><tbody>`;
+  const rk=vs.map(v=>({v,l:linha(v,k)})).filter(x=>x.l.meta>0).sort((a,b)=>(b.l.pct||0)-(a.l.pct||0));
+  html+=`<div class="kpis" id="kpis"></div>`;
+  if(rk.length)html+=`<div class="panel"><h2>Ranking do mês</h2><div class="rank">${rk.map((x,i)=>{const p=x.l.pct||0,ok=p>=1;return`<div class="rk ${ok?'ok':''}"><div class="rk-h"><span class="rk-n">${i+1}º</span><b>${esc(x.v.nome)}</b>${lojasVis().length>1?`<small>${esc(lojaNome(x.v.loja))}</small>`:''}</div><div class="rk-p">${x.l.vendas==null?'—':P(p)}</div><div class="bar"><i class="${ok?'ok':'no'}" style="width:${Math.min(100,p*100)}%"></i></div><small class="note">${R(x.l.vendas||0)} de ${R(x.l.meta)}</small></div>`}).join('')}</div></div>`;
+  html+=`<div class="panel"><h2>Acompanhamento de ${ymNome(k)}</h2><p class="note">Digite as vendas, atendimentos e vendas fechadas. A meta vem da importação do PDF. Salva sozinho.</p><div class="scroll"><table class="stack"><thead><tr><th>Vendedor</th><th class="n">Meta</th><th class="n">Vendas (R$)</th><th>% da meta</th><th>Resultado</th><th class="n">Atendimentos</th><th class="n">Vendas fechadas</th><th class="n">Conversão</th><th class="n">Ticket médio</th><th>Avaliação</th><th></th></tr></thead><tbody>`;
   let lj=null;const varias=lojasVis().length>1;
   for(const v of vs){if(varias&&v.loja!==lj){lj=v.loja;html+=`<tr class="loja"><td colspan="11">${esc(lojaNome(lj))}</td></tr>`}
     const l=linha(v,k),id=v.id;
